@@ -1,44 +1,33 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+/**
+ * Route tests for the RSVP endpoint. Validation, session handling, and HTTP
+ * contracts stay here; storage semantics (transaction, legacy normalization)
+ * are covered in tests/unit/repo-events.test.ts.
+ */
+
 const mocks = vi.hoisted(() => ({
   requireMemberOrAdmin: vi.fn(),
-  getAdminDb: vi.fn(),
+  setEventRsvp: vi.fn(),
 }));
 
 vi.mock('../../lib/authz', () => ({
   requireMemberOrAdmin: mocks.requireMemberOrAdmin,
 }));
-vi.mock('../../lib/firebase-admin', () => ({
-  getAdminDb: mocks.getAdminDb,
-}));
-vi.mock('firebase-admin/firestore', () => ({
-  FieldValue: { serverTimestamp: () => 'SERVER_TIMESTAMP' },
+vi.mock('../../lib/repo/events', () => ({
+  setEventRsvp: mocks.setEventRsvp,
 }));
 
 import { POST } from '../../app/api/events/[id]/rsvp/route';
 
 describe('POST /api/events/[id]/rsvp', () => {
-  const transaction = {
-    get: vi.fn(),
-    update: vi.fn(),
-  };
-  const eventRef = { id: 'event-1' };
-
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.requireMemberOrAdmin.mockResolvedValue({ role: 'member', claims: { sub: 'member' } });
-    transaction.get.mockResolvedValue({
-      exists: true,
-      get: () => [{ attendee: 'member', status: 'attending', at: 'old-time' }],
-    });
-    transaction.update.mockReset();
-    mocks.getAdminDb.mockReturnValue({
-      collection: () => ({ doc: () => eventRef }),
-      runTransaction: (callback: (tx: typeof transaction) => unknown) => callback(transaction),
-    });
+    mocks.setEventRsvp.mockResolvedValue(true);
   });
 
-  it('stores one role-keyed RSVP while converting legacy array entries', async () => {
+  it('records a valid RSVP for the session role', async () => {
     const response = await POST(
       new Request('http://localhost/api/events/event-1/rsvp', {
         method: 'POST',
@@ -49,14 +38,10 @@ describe('POST /api/events/[id]/rsvp', () => {
     );
 
     expect(response.status).toBe(200);
-    expect(transaction.update).toHaveBeenCalledWith(eventRef, {
-      rsvps: {
-        member: { status: 'attending', updatedAt: 'SERVER_TIMESTAMP' },
-      },
-    });
+    expect(mocks.setEventRsvp).toHaveBeenCalledWith('event-1', 'member', 'attending');
   });
 
-  it('rejects unsupported statuses without running a transaction', async () => {
+  it('rejects unsupported statuses without touching storage', async () => {
     const response = await POST(
       new Request('http://localhost/api/events/event-1/rsvp', {
         method: 'POST',
@@ -67,6 +52,35 @@ describe('POST /api/events/[id]/rsvp', () => {
     );
 
     expect(response.status).toBe(400);
-    expect(mocks.getAdminDb).not.toHaveBeenCalled();
+    expect(mocks.setEventRsvp).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 when the event no longer exists', async () => {
+    mocks.setEventRsvp.mockResolvedValue(false);
+    const response = await POST(
+      new Request('http://localhost/api/events/missing/rsvp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'attending' }),
+      }),
+      { params: Promise.resolve({ id: 'missing' }) },
+    );
+
+    expect(response.status).toBe(404);
+  });
+
+  it('rejects unauthenticated requests', async () => {
+    mocks.requireMemberOrAdmin.mockResolvedValue(null);
+    const response = await POST(
+      new Request('http://localhost/api/events/event-1/rsvp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'attending' }),
+      }),
+      { params: Promise.resolve({ id: 'event-1' }) },
+    );
+
+    expect(response.status).toBe(401);
+    expect(mocks.setEventRsvp).not.toHaveBeenCalled();
   });
 });

@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
-import { getAdminDb } from '../../../../../lib/firebase-admin';
 import { requireMemberOrAdmin } from '../../../../../lib/authz';
-import { FieldValue } from 'firebase-admin/firestore';
-import { normalizeEventRsvps, RSVP_STATUSES, type RsvpStatus } from '../../../../../lib/event-rsvps';
+import { RSVP_STATUSES, type RsvpStatus } from '../../../../../lib/event-rsvps';
+import { setEventRsvp } from '../../../../../lib/repo/events';
 
 export async function POST(
   request: Request,
@@ -22,24 +21,7 @@ export async function POST(
       return NextResponse.json({ error: 'Invalid RSVP status' }, { status: 400 });
     }
 
-    const db = getAdminDb();
-    const eventRef = db.collection('events').doc(id);
-    const updated = await db.runTransaction(async (transaction) => {
-      const event = await transaction.get(eventRef);
-      if (!event.exists) return false;
-
-      const rsvps = normalizeEventRsvps(event.get('rsvps'));
-      transaction.update(eventRef, {
-        rsvps: {
-          ...rsvps,
-          [session.role]: {
-            status,
-            updatedAt: FieldValue.serverTimestamp(),
-          },
-        },
-      });
-      return true;
-    });
+    const updated = await setEventRsvp(id, session.role, status as RsvpStatus);
     if (!updated) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
     return NextResponse.json({ ok: true });
   } catch (err) {
