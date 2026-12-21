@@ -53,14 +53,18 @@ const nextConfig = {
   },
 
   async headers() {
-    const csp = [
+    // Next.js hydration uses inline scripts and styles.
+    const scriptSrc = `'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`;
+
+    // Default policy. No browser-side third-party integration runs anywhere
+    // except /login, so connect-src and frame-src stay closed here.
+    const defaultCsp = [
       "default-src 'self'",
-      // Next.js hydration uses inline scripts and styles.
-      `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,
+      `script-src ${scriptSrc}`,
       "style-src 'self' 'unsafe-inline'",
       // Firebase Storage hosts uploaded images; data:/blob: cover local previews.
       "img-src 'self' data: blob: https://storage.googleapis.com",
-      // All Firestore/Auth calls are server-side only, so connect-src is 'self'.
+      // All Firestore calls are server-side only, so connect-src is 'self'.
       "connect-src 'self'",
       "font-src 'self'",
       "media-src 'self'",
@@ -70,6 +74,41 @@ const nextConfig = {
       "base-uri 'self'",
       "form-action 'self'",
     ].join('; ');
+
+    // /login renders app/components/FirebaseSignIn.tsx, the only browser-side
+    // third-party integration: the Firebase Web SDK signs in with email and
+    // password, a Google popup, or a phone number (which loads the reCAPTCHA
+    // script and widget). These are the endpoints that code contacts:
+    //   connect-src — Auth REST (identitytoolkit), token refresh (securetoken),
+    //     Installations, the project's authDomain, and reCAPTCHA.
+    //   script-src  — reCAPTCHA's api.js and the script it loads.
+    //   frame-src   — the authDomain iframe/popup handler and the reCAPTCHA widget.
+    //   img-src     — the reCAPTCHA widget image.
+    // The authDomain must stay identical to the one in lib/firebase.ts.
+    const firebaseAuthDomain = 'https://we-can-chat-13c4u.firebaseapp.com';
+    const recaptcha = 'https://www.google.com/recaptcha/';
+
+    const loginCsp = [
+      "default-src 'self'",
+      `script-src ${scriptSrc} ${recaptcha} https://www.gstatic.com/recaptcha/`,
+      "style-src 'self' 'unsafe-inline'",
+      `img-src 'self' data: blob: https://storage.googleapis.com https://www.gstatic.com/recaptcha/`,
+      `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com ${firebaseAuthDomain} ${recaptcha}`,
+      "font-src 'self'",
+      "media-src 'self'",
+      "object-src 'none'",
+      `frame-src ${firebaseAuthDomain} ${recaptcha} https://recaptcha.google.com/recaptcha/`,
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+    ].join('; ');
+
+    const securityHeaders = [
+      { key: 'X-Frame-Options', value: 'DENY' },
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+      { key: 'Referrer-Policy', value: 'no-referrer' },
+      { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+    ];
 
     const memberPaths = [
       '/admin/:path*',
@@ -85,14 +124,15 @@ const nextConfig = {
 
     return [
       {
-        source: '/:path*',
-        headers: [
-          { key: 'Content-Security-Policy', value: csp },
-          { key: 'X-Frame-Options', value: 'DENY' },
-          { key: 'X-Content-Type-Options', value: 'nosniff' },
-          { key: 'Referrer-Policy', value: 'no-referrer' },
-          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
-        ],
+        // Every route except /login. A browser enforces every CSP header on a
+        // response, so /login cannot add a second, wider policy on top of this
+        // one — it is excluded here and served its own policy below.
+        source: '/((?!login).*)',
+        headers: [{ key: 'Content-Security-Policy', value: defaultCsp }, ...securityHeaders],
+      },
+      {
+        source: '/login',
+        headers: [{ key: 'Content-Security-Policy', value: loginCsp }, ...securityHeaders],
       },
       ...memberPaths.map((source) => ({
         source,
