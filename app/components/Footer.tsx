@@ -15,17 +15,17 @@ export default function Footer() {
           <h3 id="social-heading">Follow Us</h3>
           <ul className="social-links">
             <li>
-              <a href="https://twitter.com/SlutWalkDenver" aria-label="Twitter" target="_blank" rel="noopener noreferrer">
-                Twitter
+              <a href="https://x.com/DenverSlutwalk" aria-label="X" target="_blank" rel="noopener noreferrer">
+                X
               </a>
             </li>
             <li>
-              <a href="https://instagram.com/SlutWalkDenver" aria-label="Instagram" target="_blank" rel="noopener noreferrer">
+              <a href="https://www.instagram.com/denverslutwalk/" aria-label="Instagram" target="_blank" rel="noopener noreferrer">
                 Instagram
               </a>
             </li>
             <li>
-              <a href="https://mastodon.social/@SlutWalkDenver" aria-label="Mastodon" target="_blank" rel="noopener noreferrer">
+              <a href="https://mastodon.social/@DenverSlutWalk" aria-label="Mastodon" target="_blank" rel="noopener noreferrer">
                 Mastodon
               </a>
             </li>
@@ -43,9 +43,6 @@ export default function Footer() {
             </li>
             <li>
               <Link href="/accessibility">Accessibility Statement</Link>
-            </li>
-            <li>
-              <Link href="/admin-login">Organizer sign in</Link>
             </li>
           </ul>
         </section>
