@@ -1,6 +1,12 @@
 # SlutWalk Denver Community Hub
 
-SlutWalk Denver is a Next.js community website for public organizing information and a private, shared-password member area. It combines public education and policy pages with a protected community bulletin, events, gallery, archive, chat, store, reporting, and optional AI-assisted support.
+## Mission and purpose
+
+SlutWalk Denver is a survivor-led collective advancing sex worker rights, bodily autonomy, safety, visibility, solidarity, and public accountability. Through care, direct action, education, mutual aid, and community media, we build a dignified space where people can participate without shame or coercion.
+
+This hub supports public information and policy pages alongside member-only organizing, mutual aid, events, media, and support. The mission emphasizes ongoing consent and dignity; current access, privacy, and third-party-processing limitations are documented in the [privacy policy](app/privacy/page.tsx) and [community agreement](app/community-agreement/page.tsx).
+
+The application is a Next.js community website for public organizing information and a private, shared-password member area. It combines public education and policy pages with a protected community bulletin, events, gallery, archive, chat, store, reporting, and optional AI-assisted support.
 
 The application is intended for the SlutWalk Denver community and organizers. It uses role-level shared passwords rather than individual member accounts.
 

@@ -8,8 +8,8 @@ export default function AboutPage() {
           <p className="eyebrow">About</p>
           <h1 id="about-title">Roots, purpose, and future direction.</h1>
           <p>
-            SlutWalk Denver is a survivor-led collective organizing around safety,
-            visibility, solidarity, and public accountability.
+            SlutWalk Denver is a survivor-led collective organizing around sex worker rights,
+            safety, visibility, solidarity, and public accountability.
           </p>
         </div>
       </section>
@@ -21,7 +21,7 @@ export default function AboutPage() {
           reflects lived experience rather than shame or blame.
         </p>
         <ul className="plain-list">
-          <li>Bodily autonomy and consent, without exception.</li>
+          <li>Bodily autonomy, ongoing consent, and freedom from coercion.</li>
           <li>Safety and dignity for sex workers and survivors.</li>
           <li>Mutual aid and shared resources over charity.</li>
           <li>Public accountability for people and institutions that cause harm.</li>
