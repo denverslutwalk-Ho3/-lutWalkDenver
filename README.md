@@ -42,6 +42,7 @@ The checked-in application currently uses:
 | Node.js | 22 or newer | Required server/runtime version |
 | npm | Lockfile v3 | Dependency installation and project scripts |
 | Firebase Admin | 14.5.1 | Server-side Firebase initialization, Firestore, and Storage access |
+| Supabase JS | 2.121.0 | Optional client sign-in widget and server-side token verification for the `/login` provider bridge |
 | Vitest | 5.1.0 | Unit and route tests |
 | Playwright | 1.65.1 | Browser, route, authentication, responsive, and accessibility tests |
 | axe-core through `@axe-core/playwright` | 4.14.0 | Automated accessibility checks |
@@ -124,13 +125,26 @@ Member and administrator access use separate shared passwords:
 6. API routes repeat authorization checks before reading or changing data.
 7. Member and administrator sessions are mutually exclusive.
 
-There is no third-party sign-in. Email/password, Google, and phone sign-in via
-Firebase (and any future Supabase equivalent) were removed by owner decision
-during the Firebase-to-Postgres migration: provider auth required data sharing
-with US-hosted infrastructure that did not align with the project's privacy
-commitments, and the shared-password model already fits how the community
-operates. The browser never contacts any auth provider; the Content-Security-Policy
-pins all connections to this origin.
+There is no client-side Firebase sign-in. Email/password, Google, and phone
+sign-in via Firebase were removed during the Firebase-to-Postgres migration:
+provider auth required data sharing with US-hosted infrastructure that did not
+align with the project's privacy commitments. An optional **Supabase Auth
+bridge** (EU-hosted) re-offers the same three provider methods while keeping
+the shared-password flows untouched:
+
+1. `SupabaseSignIn` on `/login` performs the sign-in in the browser with the
+   Supabase client and posts the resulting access token to `/api/auth/supabase`.
+2. That route verifies the token server-side with the Supabase service-role
+   client, applies the same login rate limit, and issues the same signed
+   `sw_auth` member session cookie.
+
+**Role boundary:** provider sign-ins only ever receive the member role.
+Administrator access stays exclusively behind the shared admin password on
+`/admin-login`. The bridge is inert unless `NEXT_PUBLIC_SUPABASE_URL` and
+`NEXT_PUBLIC_SUPABASE_ANON_KEY` are configured; providers are enabled in the
+Supabase dashboard (phone sign-in additionally requires a Twilio or MessageBird
+account), and the production domain must be added to Supabase Auth's redirect
+allow-list.
 
 This is role-level shared-password access, not individual member identity or
 account management.

@@ -56,14 +56,16 @@ const nextConfig = {
     const csp = [
       "default-src 'self'",
       // Next.js hydration uses inline scripts and styles. No third-party
-      // script origins: sign-in is shared-password only, server-side.
+      // script origins: sign-in verification is server-side.
       `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,
       "style-src 'self' 'unsafe-inline'",
       // Firebase Storage hosts uploaded images; data:/blob: cover local previews.
       "img-src 'self' data: blob: https://storage.googleapis.com",
-      // All data access (Firestore, Storage, auth) is server-side only; the
-      // browser talks exclusively to this origin.
-      "connect-src 'self'",
+      // The browser talks to this origin, plus the Supabase project origin
+      // when the optional provider sign-in bridge is configured. The Supabase
+      // service-role key stays server-side; only the public URL/anon key are
+      // used here.
+      `connect-src 'self'${process.env.NEXT_PUBLIC_SUPABASE_URL ? ` ${new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin}` : ''}`,
       "font-src 'self'",
       "media-src 'self'",
       "object-src 'none'",
