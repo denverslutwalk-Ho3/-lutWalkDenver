@@ -24,6 +24,7 @@ export function flattenTimestamps(value) {
 
 /** Internal post field that must never leave the server boundary. */
 export const POST_INTERNAL_FIELDS = ['storageOwnerHash'];
+export const REDACTED_STORAGE_OWNER_HASH = '__REDACTED_SEE_MANIFEST__';
 
 /**
  * Columns that map directly from document fields to schema columns, per table.
@@ -176,15 +177,24 @@ export function documentToRow(mapping, doc) {
   const row = { [mapping.idKey === 'id' ? 'id' : mapping.idKey]: doc.id };
   for (const [docField, column] of Object.entries(mapping.columns)) {
     const value = doc[docField];
+    if (docField === 'storageOwnerHash' && value === REDACTED_STORAGE_OWNER_HASH) {
+      throw new Error(
+        `Refusing to import redacted storageOwnerHash for post ${doc.id}; restore it from an approved secure manifest first.`,
+      );
+    }
     if (value === undefined) {
       row[column] = null;
       continue;
     }
-    row[column] = mapping.jsonColumns.includes(docField)
-      ? JSON.stringify(value ?? {})
-      : value;
+    row[column] = mapping.jsonColumns.includes(docField) ? (value ?? {}) : value;
   }
   return row;
+}
+
+export function toDatabaseParams(row, jsonColumns) {
+  return Object.entries(row).map(([column, value]) =>
+    jsonColumns.includes(column) ? JSON.stringify(value ?? {}) : value,
+  );
 }
 
 /**
@@ -196,11 +206,10 @@ export function documentToExport(mapping, id, data) {
   const doc = { id, ...flattened };
   const exported = { ...doc };
   for (const field of POST_INTERNAL_FIELDS) delete exported[field];
-  // storageOwnerHash is required by delete protection, so it is exported to a
-  // separately-encrypted location by the operator; the NDJSON carries a marker
-  // only. The import script restores it from that location.
+  // The marker keeps the internal value out of NDJSON. Import rejects it until
+  // an approved secure restoration process is available.
   if (mapping === TABLE_MAPPINGS.posts && flattened.storageOwnerHash) {
-    exported.storageOwnerHash = '__REDACTED_SEE_MANIFEST__';
+    exported.storageOwnerHash = REDACTED_STORAGE_OWNER_HASH;
   }
   return exported;
 }
