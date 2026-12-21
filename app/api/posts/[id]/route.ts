@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
-import { getAdminDb } from '../../../../lib/firebase-admin';
 import { requireAdmin, requireMemberOrAdmin } from '../../../../lib/authz';
 import { deleteStorageObject } from '../../../../lib/storage-cleanup';
+import {
+  deletePostWithReplies,
+  getPost,
+  updatePost,
+} from '../../../../lib/repo/posts';
 import { isPostStoragePath } from '../../../../lib/post-storage';
 import { isForumCategory, normalizeForumCategory } from '../../../../lib/forum-categories';
 
@@ -14,11 +18,8 @@ export async function GET(
   }
   const { id } = await params;
   try {
-    const db = getAdminDb();
-    const doc = await db.collection('posts').doc(id).get();
-    if (!doc.exists) return NextResponse.json({ error: 'Post not found' }, { status: 404 });
-    const post: Record<string, unknown> & { id: string } = { id: doc.id, ...doc.data() };
-    delete post.storageOwnerHash;
+    const post = await getPost(id);
+    if (!post) return NextResponse.json({ error: 'Post not found' }, { status: 404 });
     post.category = normalizeForumCategory(post.category);
     return NextResponse.json({ post });
   } catch (err) {
@@ -36,16 +37,11 @@ export async function DELETE(
   }
   const { id } = await params;
   try {
-    const db = getAdminDb();
-    const postDoc = await db.collection('posts').doc(id).get();
-    const storagePath = postDoc.data()?.storagePath;
+    const deleted = await deletePostWithReplies(id);
+    const storagePath = deleted?.storagePath;
     if (isPostStoragePath(storagePath, id)) {
       await deleteStorageObject(storagePath);
     }
-    // Firestore does not cascade subcollections; remove replies with their post.
-    const replies = await db.collection('posts').doc(id).collection('replies').listDocuments();
-    await Promise.all(replies.map((reply) => reply.delete()));
-    await db.collection('posts').doc(id).delete();
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error('DELETE /api/posts/[id] error:', err);
@@ -74,8 +70,7 @@ export async function PATCH(
     if (Object.keys(updates).length === 0) {
       return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
     }
-    const db = getAdminDb();
-    await db.collection('posts').doc(id).update(updates);
+    await updatePost(id, updates);
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error('PATCH /api/posts/[id] error:', err);

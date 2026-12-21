@@ -116,6 +116,23 @@ export async function listReplies(postId: string): Promise<PostDoc[]> {
 }
 
 /**
+ * Deletes a reply and decrements the post's replyCount in one transaction.
+ * Returns false when the reply no longer exists (current 404 behavior).
+ */
+export async function deleteReply(postId: string, replyId: string): Promise<boolean> {
+  const db = getAdminDb();
+  const postRef = db.collection('posts').doc(postId);
+  const replyRef = postRef.collection('replies').doc(replyId);
+  return db.runTransaction(async (transaction) => {
+    const reply = await transaction.get(replyRef);
+    if (!reply.exists) return false;
+    transaction.delete(replyRef);
+    transaction.update(postRef, { replyCount: FieldValue.increment(-1) });
+    return true;
+  });
+}
+
+/**
  * Creates a reply and bumps the post's replyCount/lastActivityAt in one
  * transaction. Returns the reply ID, or null when the post no longer exists.
  */

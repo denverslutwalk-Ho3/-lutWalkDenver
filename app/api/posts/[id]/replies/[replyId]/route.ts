@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getAdminDb } from '../../../../../../lib/firebase-admin';
 import { requireAdmin } from '../../../../../../lib/authz';
-import { FieldValue } from 'firebase-admin/firestore';
+import { deleteReply } from '../../../../../../lib/repo/posts';
 
 export async function DELETE(
   _request: Request,
@@ -12,16 +11,7 @@ export async function DELETE(
   }
   const { id, replyId } = await params;
   try {
-    const db = getAdminDb();
-    const postRef = db.collection('posts').doc(id);
-    const replyRef = postRef.collection('replies').doc(replyId);
-    const deleted = await db.runTransaction(async (transaction) => {
-      const reply = await transaction.get(replyRef);
-      if (!reply.exists) return false;
-      transaction.delete(replyRef);
-      transaction.update(postRef, { replyCount: FieldValue.increment(-1) });
-      return true;
-    });
+    const deleted = await deleteReply(id, replyId);
     if (!deleted) return NextResponse.json({ error: 'Reply not found' }, { status: 404 });
     return NextResponse.json({ ok: true });
   } catch (err) {

@@ -1,7 +1,13 @@
 import { NextResponse } from 'next/server';
-import { getAdminDb, getAdminStorage } from '../../../lib/firebase-admin';
+import { getAdminStorage } from '../../../lib/firebase-admin';
 import { requireMemberOrAdmin } from '../../../lib/authz';
-import { FieldValue, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
+import {
+  createPost,
+  getPost,
+  listRecentPosts,
+  newPostId,
+  type PostDoc,
+} from '../../../lib/repo/posts';
 import { readBodyWithinLimit } from '../../../lib/bounded-body';
 import { deleteStorageObject } from '../../../lib/storage-cleanup';
 import { ALLOWED_UPLOAD_TYPES, MAX_UPLOAD_FILE_SIZE, MAX_UPLOAD_REQUEST_SIZE } from '../../../lib/upload-constraints';
@@ -25,16 +31,9 @@ export async function GET(request: Request) {
   }
 
   try {
-    const db = getAdminDb();
-    const snap = await db
-      .collection('posts')
-      .orderBy('createdAt', 'desc')
-      .limit(limit)
-      .get();
+    const fetched = await listRecentPosts(limit);
 
-    const posts = snap.docs.map((doc: QueryDocumentSnapshot) => {
-      const post: Record<string, unknown> & { id: string } = { id: doc.id, ...doc.data() };
-      delete post.storageOwnerHash;
+    const posts = fetched.map((post: PostDoc) => {
       post.category = normalizeForumCategory(post.category);
       return post;
     }).filter((post) => {
@@ -146,13 +145,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unsupported file type' }, { status: 415 });
     }
 
-    const db = getAdminDb();
-    const ref = db.collection('posts').doc();
+    const postId = newPostId();
     let storagePath: string | null = null;
     let imageUrl: string | null = null;
     if (file) {
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 200) || 'upload';
-      storagePath = `posts/${ref.id}/${Date.now()}-${safeName}`;
+      storagePath = `posts/${postId}/${Date.now()}-${safeName}`;
       const fileRef = getAdminStorage().bucket().file(storagePath);
       try {
         await fileRef.save(Buffer.from(await file.arrayBuffer()), {
@@ -171,23 +169,18 @@ export async function POST(request: Request) {
     }
 
     try {
-      await ref.set({
+      await createPost(postId, {
         title,
         text,
         category,
         imageUrl,
         storagePath,
-        pinned: false,
-        reactions: {},
-        replyCount: 0,
-        createdAt: FieldValue.serverTimestamp(),
-        lastActivityAt: FieldValue.serverTimestamp(),
       });
     } catch (err) {
       if (storagePath) {
         try {
-          const createdPost = await ref.get();
-          if (!createdPost.exists) await deleteStorageObject(storagePath);
+          const createdPost = await getPost(postId);
+          if (!createdPost) await deleteStorageObject(storagePath);
         } catch (cleanupError) {
           console.error('POST /api/posts document cleanup error:', cleanupError);
         }
@@ -195,7 +188,7 @@ export async function POST(request: Request) {
       throw err;
     }
 
-    return NextResponse.json({ id: ref.id }, { status: 201 });
+    return NextResponse.json({ id: postId }, { status: 201 });
   } catch (err) {
     console.error('POST /api/posts error:', err);
     return NextResponse.json({ error: 'Failed to create post' }, { status: 500 });
