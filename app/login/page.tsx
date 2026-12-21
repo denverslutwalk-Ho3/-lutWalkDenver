@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import PasswordForm from '../components/PasswordForm';
-import FirebaseSignIn from '../components/FirebaseSignIn';
 
 type Role = 'member' | 'admin' | null;
 
@@ -77,13 +76,6 @@ export default function LoginPage() {
               endpoint="/api/auth/login"
               fieldLabel="Member password"
               submitLabel="Sign in"
-              onSuccess={() => {
-                router.replace(safeNextPath());
-                router.refresh();
-              }}
-            />
-            <h2 className="section-heading">Or sign in with a Firebase account</h2>
-            <FirebaseSignIn
               onSuccess={() => {
                 router.replace(safeNextPath());
                 router.refresh();

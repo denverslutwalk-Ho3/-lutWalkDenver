@@ -31,7 +31,7 @@
 |---|---|---|
 | Database | Firestore (Admin SDK) | Postgres (Supabase EU) |
 | File storage | Firebase Storage | Supabase Storage (S3-compatible) |
-| Optional member sign-in bridge | Firebase Auth → `sw_auth` cookie | Supabase Auth → same `sw_auth` cookie, same bridge design as PR #19 |
+| Optional member sign-in bridge | Firebase Auth → `sw_auth` cookie | **Removed** (owner decision): no provider auth on the new stack; shared-password only |
 
 ### Non-negotiables carried into the new stack
 
@@ -47,7 +47,7 @@
 |---|---|---|
 | Firestore reads/writes | 13+ API routes (posts, replies, messages, events, RSVPs, products, gallery, ai-agents, ai-chat, reports/audit, community-agreement, storage cleanup) | All via `getAdminDb()`; swap the client, keep route logic |
 | Storage | `upload`, `storage`, `archive-media` routes; gallery/post image paths | Preserve path-scoping logic verbatim |
-| Auth bridge | `app/api/auth/firebase`, `app/components/FirebaseSignIn.tsx`, `lib/firebase.ts`, `getAdminAuth()` | Rebuild as Supabase bridge or drop (see Phase 5) |
+| Auth bridge | `app/api/auth/firebase`, `app/components/FirebaseSignIn.tsx`, `lib/firebase.ts`, `getAdminAuth()` | **Removed in Phase 5** — deleted, not migrated |
 | Rate limits | `internal_login_rate_limits` collection | Schema only; data is disposable |
 | Tests | Route tests mock `@/lib/firebase-admin` | Update with each phase's PR |
 | Env vars | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` | Retired last, never first |
@@ -134,7 +134,7 @@ create index on login_rate_limits (expires_at);   -- TTL-equivalent cleanup
 | 2 | `scripts/export-firestore.ts` (→ NDJSON, records per-collection document counts and byte totals) and `scripts/import-postgres.ts` (idempotent, `--dry-run` mode) | 6–8 h |
 | 3 | Route swaps by domain, one PR each: posts → events → messages → gallery → products → ai-agents → reports → community-agreement. Route logic unchanged; repo layer swapped; tests updated | 12–20 h |
 | 4 | Storage swap: upload, per-post path scoping, authenticated media route, public/private bucket split preserved | 6–8 h |
-| 5 | Auth bridge: shared-password flows untouched; re-add email/Google/phone via Supabase Auth, mirroring PR #19's design (verify token server-side → issue the same `sw_auth` cookie). Note: phone auth needs a Twilio/MessageBird account on the Supabase side | 4–6 h |
+| 5 | Auth: shared-password core unchanged (zero change to `lib/auth*`, `middleware.ts`, cookies, rate limiting); all provider sign-in **removed** — owner decision to drop email/Google/phone entirely, including the previously planned Supabase Auth rebuild. Deletes `/api/auth/firebase`, `FirebaseSignIn.tsx`, `lib/firebase.ts`, `getAdminAuth()`, the `firebase` Web SDK dependency, and the CSP's Google/Firebase allowances | 1–2 h |
 | 6 | Cutover verification, then the removal PR: delete `lib/firebase.ts`, `lib/firebase-admin.ts`, Firebase deps from `package.json`, retire env vars, update README/runbook | 2–4 h |
 
 **Total estimate: 40–60 hours across ~10–12 PRs (3–5 weeks part-time).** Stated

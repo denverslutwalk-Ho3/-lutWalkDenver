@@ -42,7 +42,6 @@ The checked-in application currently uses:
 | Node.js | 22 or newer | Required server/runtime version |
 | npm | Lockfile v3 | Dependency installation and project scripts |
 | Firebase Admin | 14.5.1 | Server-side Firebase initialization, Firestore, and Storage access |
-| Firebase (Web SDK) | 13.4.0 | Client-side Firebase app initialization and analytics helper in `lib/firebase.ts`; not yet imported by any page or component |
 | Vitest | 5.1.0 | Unit and route tests |
 | Playwright | 1.65.1 | Browser, route, authentication, responsive, and accessibility tests |
 | axe-core through `@axe-core/playwright` | 4.14.0 | Automated accessibility checks |
@@ -50,7 +49,7 @@ The checked-in application currently uses:
 
 Versions above are the locked versions from `package-lock.json`, not only the ranges in `package.json`. Node 22 is pinned by `.nvmrc` and `package.json`'s `engines` field.
 
-The UI uses custom React components and custom CSS in `app/globals.css`. No separate UI component library or CSS framework is installed. A Firebase Web SDK client module (`lib/firebase.ts`) initializes the `we-can-chat-13c4u` web project from its inline config and exposes an analytics helper, but no page or component imports it yet; all functional Firebase access still happens server-side through Firebase Admin. The client module's project ID is separate from the `FIREBASE_PROJECT_ID` environment variable used by the Admin SDK, and aligning them is an open follow-up.
+The UI uses custom React components and custom CSS in `app/globals.css`. No separate UI component library or CSS framework is installed. There is no client-side Firebase SDK: all Firebase access (Firestore and Storage) happens server-side through Firebase Admin. The former client-side SDK and provider sign-in bridge were removed during the Firebase-to-Postgres migration (see [`docs/migration-plan.md`](docs/migration-plan.md)).
 
 External integrations implemented in the source are Firebase Admin with Cloud Firestore and Firebase Storage, plus a server-to-Mistral HTTP API for `/ai-chat`. Their live availability is not established by this repository alone. `APIFY_API_TOKEN` appears only in `.env.example`; no application code reads it.
 
@@ -125,44 +124,18 @@ Member and administrator access use separate shared passwords:
 6. API routes repeat authorization checks before reading or changing data.
 7. Member and administrator sessions are mutually exclusive.
 
-Alternatively, members can sign in with **Firebase Authentication** (
-`we-can-chat-13c4u` project) using email/password, Google, or phone sign-in:
-
-1. `FirebaseSignIn` on `/login` performs the sign-in in the browser with the
-   Firebase Web SDK and posts the resulting ID token to `/api/auth/firebase`.
-2. That route verifies the ID token server-side with Firebase Admin
-   (`verifyIdToken` with revocation checking), applies the same Firestore-backed
-   login rate limit, and issues the same signed `sw_auth` member session cookie.
-
-**Role boundary:** Firebase sign-ins only ever receive the member role, and
-every Firebase-authenticated user gains member access once the providers are
-enabled — including anyone who creates an email/password account. Administrator
-access stays exclusively behind the shared admin password on `/admin-login`. If
-open member self-registration is not desired, restrict Email/Password sign-up or
-add an allowlist before enabling the providers publicly.
+There is no third-party sign-in. Email/password, Google, and phone sign-in via
+Firebase (and any future Supabase equivalent) were removed by owner decision
+during the Firebase-to-Postgres migration: provider auth required data sharing
+with US-hosted infrastructure that did not align with the project's privacy
+commitments, and the shared-password model already fits how the community
+operates. The browser never contacts any auth provider; the Content-Security-Policy
+pins all connections to this origin.
 
 This is role-level shared-password access, not individual member identity or
 account management.
 
 Member sessions are currently configured for 30 days and administrator sessions for 8 hours. Password-version claims invalidate sessions after a password or `AUTH_SECRET` rotation.
-
-### Enabling the Firebase sign-in providers (organizer task)
-
-The sign-in providers are not enabled by this repository; they must be turned on
-in the Firebase Console for project `we-can-chat-13c4u`:
-
-1. Open <https://console.firebase.google.com/project/we-can-chat-13c4u/authentication/providers>.
-2. Enable **Email/Password**, **Google**, and **Phone**.
-3. Under Authentication → Settings → Authorized domains, add the production
-   domain (`slutwalkdenver.gay`, no protocol or port). `localhost` is authorized
-   for local development automatically.
-4. Confirm the server environment sets `FIREBASE_PROJECT_ID=we-can-chat-13c4u`
-   plus the matching `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY`, because
-   the bridge route verifies tokens with the Admin SDK.
-
-Phone sign-in sends SMS codes and typically requires a verified reCAPTCHA
-connection; test it with real devices or the Firebase Auth emulator before
-relying on it.
 
 ### Chat privacy limitation
 
@@ -366,13 +339,10 @@ Account-owner and deployment tasks, in order:
 
 1. **Finish connecting the custom domain (in progress).** The Vercel project and production deployment are live, and `www` is validated in Vercel. Remaining: in Porkbun, delete any legacy `@` A/ALIAS records and add exactly one A record `@` → `216.198.79.1` (values per the Vercel dashboard); preserve MX, mail-related TXT, and unrelated verification records; do not change nameservers. Wait for the apex to flip to Valid Configuration, confirm automatic HTTPS issuance, then re-verify redirects and canonical behavior at the custom domain.
 2. **Provision member and admin sign-in and verify the deployed runtime.** Set distinct, strong `MEMBER_PASSWORD` and `ADMIN_PASSWORD` values and a high-entropy `AUTH_SECRET` in Vercel's server-side environment settings; never use `NEXT_PUBLIC_*` variables or expose secrets in preview builds, logs, or downloadable artifacts. Treat any shared password that has been sent through chat, email, or a plaintext document as exposed and replace it before launch. Then verify against the deployment: anonymous redirects, member access without admin access, admin access, logout, session expiration and revocation, role-separated cookies, login rate-limit 429 behavior, Firestore reads/writes, and authenticated media access. A live homepage does not verify runtime behavior.
-3. **Enable the Firebase sign-in providers (organizer task).** Follow the "Enabling the Firebase sign-in providers" section above: enable Email/Password, Google, and Phone for `we-can-chat-13c4u` in the Firebase Console, and add the custom domain to authorized domains once it is active. Confirm the deployed environment's `FIREBASE_PROJECT_ID` matches this project.
-4. **Fix the Content-Security-Policy for client-side Firebase.** The merged Firebase sign-in UI makes browser calls to Google endpoints that the current `connect-src 'self'` / `script-src 'self'` policy blocks, and phone sign-in also loads the reCAPTCHA script. Widen and review those directives in a single reviewed change, then verify each provider's sign-in end-to-end (email/password, Google popup, phone + SMS code) on the deployed site.
-5. **Prepare Firebase.** With the Firebase owner, confirm the production project, Firestore, and Storage are enabled. Provide the server-side Firebase Admin project ID, service-account email and private key, and bucket name with least-privilege IAM access. Configure TTL for `internal_login_rate_limits.expiresAt`, validate trusted proxy address handling, and test required API reads and writes with non-production data. Firebase Admin bypasses client Security Rules, so do not broaden service-account permissions to work around failures.
-6. **Review stored media and API behavior.** Inventory existing Storage objects and public access; back up and approve any migration before changing production objects. Verify new uploads remain private and authenticated media routes work for the intended roles. Define an owner-visible recovery procedure for the partial-failure case described under stored media behavior.
-7. **Configure optional integrations only when enabled.** Set `MISTRAL_API_KEY` as a server-only secret only if enabling `/ai-chat`; keep the disclosure that submitted text is sent to Mistral in plaintext and is not end-to-end encrypted. `APIFY_API_TOKEN` is unused by the current app; configure it only if an Apify-backed feature is implemented.
-8. **Gate production deploys.** Require the CI checks before merging to the production branch. Keep production credentials out of untrusted pull-request previews, and keep the Vercel Production environment variables out of Preview scopes.
-9. **Record go-live and rollback checks.** Confirm member and admin access boundaries, protected API behavior, Firebase operations, media privacy, domain routing, and the absence of secrets in browser bundles and logs. Document the last-known-good deployment and rollback steps before announcing the site.
+3. **Prepare Firebase.** With the Firebase owner, confirm the production project, Firestore, and Storage are enabled. Provide the server-side Firebase Admin project ID, service-account email and private key, and bucket name with least-privilege IAM access. Configure TTL for `internal_login_rate_limits.expiresAt`, validate trusted proxy address handling, and test required API reads and writes with non-production data. Firebase Admin bypasses client Security Rules, so do not broaden service-account permissions to work around failures.
+4. **Review stored media and API behavior.** Inventory existing Storage objects and public access; back up and approve any migration before changing production objects. Verify new uploads remain private and authenticated media routes work for the intended roles. Define an owner-visible recovery procedure for the partial-failure case described under stored media behavior.
+5. **Configure optional integrations only when enabled.** Set `MISTRAL_API_KEY` as a server-only secret only if enabling `/ai-chat`; keep the disclosure that submitted text is sent to Mistral in plaintext and is not end-to-end encrypted. `APIFY_API_TOKEN` is unused by the current app; configure it only if an Apify-backed feature is implemented.
+6. **Record go-live and rollback checks.** Confirm member and admin access boundaries, protected API behavior, Firebase operations, media privacy, domain routing, and the absence of secrets in browser bundles and logs. Document the last-known-good deployment and rollback steps before announcing the site.
 
 ## Contributing and maintenance
 

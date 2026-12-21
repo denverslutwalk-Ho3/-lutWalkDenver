@@ -55,22 +55,19 @@ const nextConfig = {
   async headers() {
     const csp = [
       "default-src 'self'",
-      // Next.js hydration uses inline scripts and styles. The Google/gstatic
-      // origins load only Firebase Auth's reCAPTCHA script for phone sign-in.
-      `script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com https://www.google.com${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,
+      // Next.js hydration uses inline scripts and styles. No third-party
+      // script origins: sign-in is shared-password only, server-side.
+      `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,
       "style-src 'self' 'unsafe-inline'",
       // Firebase Storage hosts uploaded images; data:/blob: cover local previews.
-      // www.google.com serves reCAPTCHA's image assets.
-      "img-src 'self' data: blob: https://storage.googleapis.com https://www.google.com",
-      // Client-side Firebase Auth (email/password, Google popup, phone) calls
-      // identitytoolkit/securetoken/apis.google.com. Firestore and Storage stay
-      // server-side only, so no firebaseio.com/firestore endpoints are allowed.
-      "connect-src 'self' https://apis.google.com https://*.googleapis.com",
+      "img-src 'self' data: blob: https://storage.googleapis.com",
+      // All data access (Firestore, Storage, auth) is server-side only; the
+      // browser talks exclusively to this origin.
+      "connect-src 'self'",
       "font-src 'self'",
       "media-src 'self'",
       "object-src 'none'",
-      // reCAPTCHA's invisible widget (phone sign-in) renders in a Google iframe.
-      "frame-src https://www.google.com",
+      "frame-src 'none'",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
