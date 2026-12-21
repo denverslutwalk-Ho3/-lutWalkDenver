@@ -351,6 +351,16 @@ Verify before trusting: a live homepage is not proof that sign-in, Firestore, St
 
 ## Follow-up tasks
 
+### Sign-in diagnostic evidence
+
+| Fact | Evidence | What it rules out |
+| --- | --- | --- |
+| App is alive and serving | `GET /api/auth/session` → 200, just now | A dead/broken deployment |
+| `MEMBER_PASSWORD` and `ADMIN_PASSWORD` are **set** | `memberLoginConfigured: true, adminLoginConfigured: true` | "Passwords missing" as the cause |
+| The 503 happens **before** password validation | Earlier live probe: wrong-password POSTs to both login routes returned 503, not 401 | Wrong-password / typo issues |
+
+Scope: the 200 response was verified against `lut-walk-denver.vercel.app` at 2026-12-21 23:05 UTC; `slutwalkdenver.gay` still returned 502. The earlier wrong-password POST results were reported in the request and were not re-run because they write rate-limit records.
+
 Account-owner and deployment tasks, in order:
 
 1. **Finish connecting the custom domain (in progress).** The Vercel project and production deployment are live, and `www` is validated in Vercel. Remaining: in Porkbun, delete any legacy `@` A/ALIAS records and add exactly one A record `@` → `216.198.79.1` (values per the Vercel dashboard); preserve MX, mail-related TXT, and unrelated verification records; do not change nameservers. Wait for the apex to flip to Valid Configuration, confirm automatic HTTPS issuance, then re-verify redirects and canonical behavior at the custom domain.
