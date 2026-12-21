@@ -375,6 +375,7 @@ For route or feature changes, update the relevant API tests and browser coverage
 ## Documentation
 
 - [`docs/deployment-runbook.md`](docs/deployment-runbook.md) — Vercel deployment runbook: GitHub↔Vercel connection, secret handling, Firebase readiness, Porkbun DNS, verification, troubleshooting, and rollback
+- [`docs/decisions/provider-sign-in-ratification.md`](docs/decisions/provider-sign-in-ratification.md) — open community decision: ratify, enable, or remove the optional Supabase provider sign-in bridge
 - [`docs/project-inventory/00-index.md`](docs/project-inventory/00-index.md) — full project inventory: overview, file and folder inventory, feature inventory, route and API reference, data flow, auth and security, dependency reference, architecture diagrams, maintenance register, and a beginner guide
 - [`AGENTS.md`](AGENTS.md) — operating standard and verification commands for anyone changing the repository
 - [`LICENSE.txt`](LICENSE.txt) — license and terms of use
