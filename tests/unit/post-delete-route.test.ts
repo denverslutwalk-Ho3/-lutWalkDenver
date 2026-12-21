@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
   deletePostWithReplies: vi.fn(),
-  deleteStorageObject: vi.fn(),
+  deleteObject: vi.fn(),
   isPostStoragePath: vi.fn(),
 }));
 
@@ -13,8 +13,8 @@ vi.mock('../../lib/authz', () => ({
 vi.mock('../../lib/repo/posts', () => ({
   deletePostWithReplies: mocks.deletePostWithReplies,
 }));
-vi.mock('../../lib/storage-cleanup', () => ({
-  deleteStorageObject: mocks.deleteStorageObject,
+vi.mock('../../lib/repo/storage', () => ({
+  deleteObject: mocks.deleteObject,
 }));
 vi.mock('../../lib/post-storage', () => ({
   isPostStoragePath: mocks.isPostStoragePath,
@@ -53,7 +53,7 @@ describe('DELETE /api/posts/[id]', () => {
     expect(response.status).toBe(200);
     expect(mocks.deletePostWithReplies).toHaveBeenCalledOnce();
     // Storage object removal only happens for paths scoped to this post.
-    expect(mocks.deleteStorageObject).toHaveBeenCalledWith('posts/post-1/123-x.jpg');
+    expect(mocks.deleteObject).toHaveBeenCalledWith('posts/post-1/123-x.jpg');
   });
 
   it('deletes nothing from storage when the path is not owned by the post', async () => {
@@ -67,6 +67,6 @@ describe('DELETE /api/posts/[id]', () => {
     );
 
     expect(response.status).toBe(200);
-    expect(mocks.deleteStorageObject).not.toHaveBeenCalled();
+    expect(mocks.deleteObject).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '../../../../lib/firebase-admin';
 import { requireAdmin } from '../../../../lib/authz';
-import { deleteStorageObject } from '../../../../lib/storage-cleanup';
+import { deleteObject } from '../../../../lib/repo/storage';
 
 export async function DELETE(
   _request: Request,
@@ -14,7 +14,7 @@ export async function DELETE(
   try {
     const db = getAdminDb();
     const doc = await db.collection('galleryAssets').doc(id).get();
-    await deleteStorageObject(doc.data()?.storagePath);
+    await deleteObject(doc.data()?.storagePath);
     await db.collection('galleryAssets').doc(id).delete();
     return NextResponse.json({ ok: true });
   } catch (err) {

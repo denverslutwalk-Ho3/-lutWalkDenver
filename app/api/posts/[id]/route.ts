@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin, requireMemberOrAdmin } from '../../../../lib/authz';
-import { deleteStorageObject } from '../../../../lib/storage-cleanup';
+import { deleteObject } from '../../../../lib/repo/storage';
 import {
   deletePostWithReplies,
   getPost,
@@ -40,7 +40,7 @@ export async function DELETE(
     const deleted = await deletePostWithReplies(id);
     const storagePath = deleted?.storagePath;
     if (isPostStoragePath(storagePath, id)) {
-      await deleteStorageObject(storagePath);
+      await deleteObject(storagePath);
     }
     return NextResponse.json({ ok: true });
   } catch (err) {

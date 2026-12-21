@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '../../../../lib/firebase-admin';
 import { requireAdmin } from '../../../../lib/authz';
-import { deleteStorageObject } from '../../../../lib/storage-cleanup';
+import { deleteObject } from '../../../../lib/repo/storage';
 import { getProductStoragePath, isProductStoragePath } from '../../../../lib/product-storage';
 
 export async function DELETE(
@@ -18,7 +18,7 @@ export async function DELETE(
     const product = await productRef.get();
     const storagePath = getProductStoragePath(product.data());
     try {
-      if (isProductStoragePath(storagePath)) await deleteStorageObject(storagePath);
+      if (isProductStoragePath(storagePath)) await deleteObject(storagePath);
     } catch (err) {
       console.error('DELETE /api/products/[id] image cleanup error:', err);
       return NextResponse.json(
@@ -80,7 +80,7 @@ export async function PATCH(
     const imageChanged = newStoragePath !== undefined && newStoragePath !== oldStoragePath;
     if (imageChanged && isProductStoragePath(oldStoragePath)) {
       try {
-        await deleteStorageObject(oldStoragePath);
+        await deleteObject(oldStoragePath);
       } catch (err) {
         console.error('PATCH /api/products/[id] image cleanup error:', err);
         return NextResponse.json(

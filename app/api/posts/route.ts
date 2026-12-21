@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { getAdminStorage } from '../../../lib/firebase-admin';
 import { requireMemberOrAdmin } from '../../../lib/authz';
 import {
   createPost,
@@ -9,7 +8,7 @@ import {
   type PostDoc,
 } from '../../../lib/repo/posts';
 import { readBodyWithinLimit } from '../../../lib/bounded-body';
-import { deleteStorageObject } from '../../../lib/storage-cleanup';
+import { deleteObject, saveObject } from '../../../lib/repo/storage';
 import { ALLOWED_UPLOAD_TYPES, MAX_UPLOAD_FILE_SIZE, MAX_UPLOAD_REQUEST_SIZE } from '../../../lib/upload-constraints';
 import { isForumCategory, normalizeForumCategory } from '../../../lib/forum-categories';
 
@@ -151,15 +150,11 @@ export async function POST(request: Request) {
     if (file) {
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 200) || 'upload';
       storagePath = `posts/${postId}/${Date.now()}-${safeName}`;
-      const fileRef = getAdminStorage().bucket().file(storagePath);
       try {
-        await fileRef.save(Buffer.from(await file.arrayBuffer()), {
-          metadata: { contentType: file.type },
-          resumable: false,
-        });
+        await saveObject(storagePath, Buffer.from(await file.arrayBuffer()), file.type);
       } catch (err) {
         try {
-          await deleteStorageObject(storagePath);
+          await deleteObject(storagePath);
         } catch (cleanupError) {
           console.error('POST /api/posts upload cleanup error:', cleanupError);
         }
@@ -180,7 +175,7 @@ export async function POST(request: Request) {
       if (storagePath) {
         try {
           const createdPost = await getPost(postId);
-          if (!createdPost) await deleteStorageObject(storagePath);
+          if (!createdPost) await deleteObject(storagePath);
         } catch (cleanupError) {
           console.error('POST /api/posts document cleanup error:', cleanupError);
         }

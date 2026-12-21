@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getAdminDb } from '../../../lib/firebase-admin';
 import { requireAdmin, requireMemberOrAdmin } from '../../../lib/authz';
 import { FieldValue, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
-import { deleteStorageObject } from '../../../lib/storage-cleanup';
+import { deleteObject } from '../../../lib/repo/storage';
 import { isProductStoragePath } from '../../../lib/product-storage';
 
 export async function GET() {
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
     } catch (err) {
       if (storagePath) {
         try {
-          await deleteStorageObject(storagePath);
+          await deleteObject(storagePath);
         } catch (cleanupError) {
           console.error('POST /api/products upload cleanup error:', cleanupError);
         }

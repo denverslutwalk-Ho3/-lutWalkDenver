@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
   getAdminDb: vi.fn(),
-  deleteStorageObject: vi.fn(),
+  deleteObject: vi.fn(),
 }));
 
 vi.mock('../../lib/authz', () => ({
@@ -12,8 +12,8 @@ vi.mock('../../lib/authz', () => ({
 vi.mock('../../lib/firebase-admin', () => ({
   getAdminDb: mocks.getAdminDb,
 }));
-vi.mock('../../lib/storage-cleanup', () => ({
-  deleteStorageObject: mocks.deleteStorageObject,
+vi.mock('../../lib/repo/storage', () => ({
+  deleteObject: mocks.deleteObject,
 }));
 
 import { DELETE, PATCH } from '../../app/api/products/[id]/route';
@@ -52,7 +52,7 @@ describe('/api/products/[id] image cleanup', () => {
       imageUrl: '/api/storage?path=products%2Fnew.png',
       storagePath: 'products/new.png',
     });
-    expect(mocks.deleteStorageObject).toHaveBeenCalledWith('products/old.png');
+    expect(mocks.deleteObject).toHaveBeenCalledWith('products/old.png');
   });
 
   it('derives and persists a Storage path when an image URL is replaced directly', async () => {
@@ -70,7 +70,7 @@ describe('/api/products/[id] image cleanup', () => {
       imageUrl: '/api/storage?path=products%2Fnew.png',
       storagePath: 'products/new.png',
     });
-    expect(mocks.deleteStorageObject).toHaveBeenCalledWith('products/old.png');
+    expect(mocks.deleteObject).toHaveBeenCalledWith('products/old.png');
   });
 
   it('deletes the product image when deleting the product', async () => {
@@ -81,11 +81,11 @@ describe('/api/products/[id] image cleanup', () => {
 
     expect(response.status).toBe(200);
     expect(productRef.delete).toHaveBeenCalledOnce();
-    expect(mocks.deleteStorageObject).toHaveBeenCalledWith('products/old.png');
+    expect(mocks.deleteObject).toHaveBeenCalledWith('products/old.png');
   });
 
   it('keeps the product record when Storage cleanup fails', async () => {
-    mocks.deleteStorageObject.mockRejectedValueOnce(new Error('Storage unavailable'));
+    mocks.deleteObject.mockRejectedValueOnce(new Error('Storage unavailable'));
     const response = await DELETE(
       new Request('http://localhost/api/products/product-1', { method: 'DELETE' }),
       { params: Promise.resolve({ id: 'product-1' }) },
@@ -99,7 +99,7 @@ describe('/api/products/[id] image cleanup', () => {
   });
 
   it('does not replace product metadata when old-image cleanup fails', async () => {
-    mocks.deleteStorageObject.mockRejectedValueOnce(new Error('Storage unavailable'));
+    mocks.deleteObject.mockRejectedValueOnce(new Error('Storage unavailable'));
     const response = await PATCH(
       new Request('http://localhost/api/products/product-1', {
         method: 'PATCH',
@@ -134,6 +134,6 @@ describe('/api/products/[id] image cleanup', () => {
 
     expect(response.status).toBe(400);
     expect(productRef.update).not.toHaveBeenCalled();
-    expect(mocks.deleteStorageObject).not.toHaveBeenCalled();
+    expect(mocks.deleteObject).not.toHaveBeenCalled();
   });
 });
