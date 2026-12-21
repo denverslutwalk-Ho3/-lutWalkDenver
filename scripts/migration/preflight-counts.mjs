@@ -14,7 +14,8 @@
  */
 import { writeFileSync } from 'node:fs';
 import { initializeApp, cert } from 'firebase-admin/app';
-import { getFirestore, getStorage, Timestamp } from 'firebase-admin/firestore';
+import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
 
 const COLLECTIONS = [
   'posts',

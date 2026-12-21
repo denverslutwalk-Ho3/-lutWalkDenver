@@ -15,7 +15,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { initializeApp, cert } from 'firebase-admin/app';
-import { getStorage } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
 
 async function main() {
   const manifestIndex = process.argv.indexOf('--manifest');

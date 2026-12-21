@@ -15,7 +15,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { initializeApp, cert } from 'firebase-admin/app';
-import { getFirestore, getStorage } from 'firebase-admin/firestore';
+import { getFirestore } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
 import { TABLE_MAPPINGS, documentToExport } from './transforms.mjs';
 
 async function exportCollection(db, name, outDir) {

@@ -40,7 +40,9 @@ async function importTable(client, mapping, docs, dryRun) {
       return jsonColumns.includes(c) ? JSON.stringify(v === null ? {} : v) : v;
     });
     const placeholders = cols.map((_, i) => `$${i + 1}`).join(', ');
-    const updates = cols.filter((c) => c !== 'id').map((c, i) => `${c} = excluded.$${i + 1}`);
+    // Re-bind the same parameter positions in DO UPDATE SET (Postgres does not
+    // accept parameters as excluded.<positional>); keeps the import idempotent.
+    const updates = cols.filter((c) => c !== 'id').map((c) => `${c} = $${cols.indexOf(c) + 1}`);
     await client.query(
       `insert into ${mapping.table} (${cols.join(', ')}) values (${placeholders})
        on conflict (id) do update set ${updates.join(', ')}`,
