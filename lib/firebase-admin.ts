@@ -18,12 +18,30 @@ function getFirebaseAdminApp() {
 
   const projectId = process.env.FIREBASE_PROJECT_ID;
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-  const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n');
+  const rawPrivateKey = process.env.FIREBASE_PRIVATE_KEY;
+  const privateKey = rawPrivateKey?.replace(/\\n/g, '\n');
 
-  if (!projectId || !clientEmail || !privateKey) {
+  // Name every missing variable explicitly so the runtime log pinpoints the
+  // fix in one read (Vercel Functions logs are the only diagnostics surface).
+  const missing = [
+    !projectId && 'FIREBASE_PROJECT_ID',
+    !clientEmail && 'FIREBASE_CLIENT_EMAIL',
+    !privateKey && 'FIREBASE_PRIVATE_KEY',
+  ].filter(Boolean);
+  if (missing.length > 0) {
     throw new Error(
-      'Firebase Admin SDK is not configured. ' +
-        'Set FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, and FIREBASE_PRIVATE_KEY in your environment.',
+      `Firebase Admin SDK is not configured. Missing or empty: ${missing.join(', ')}. ` +
+        'Set the variable(s) in your hosting environment, then redeploy.',
+    );
+  }
+
+  // Catch the most common paste error (key pasted without the literal \n
+  // sequences, or with surrounding quotes) before the SDK does, so the log
+  // names the fix instead of an opaque DECODER routines failure.
+  if (!privateKey!.startsWith('-----BEGIN PRIVATE KEY-----')) {
+    throw new Error(
+      'FIREBASE_PRIVATE_KEY is malformed: it must start with "-----BEGIN PRIVATE KEY-----". ' +
+        'Re-paste the private key from the service-account JSON as one line, keeping the literal \\n sequences.',
     );
   }
 
