@@ -13,17 +13,23 @@
  * Usage:
  *   node scripts/migration/import-postgres.mjs --export-dir <dir> [--dry-run]
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { TABLE_MAPPINGS, documentToRow } from './transforms.mjs';
+import { TABLE_MAPPINGS, documentToRow, toDatabaseParams } from './transforms.mjs';
 
 async function readNdjson(dir, name) {
+  const path = join(dir, `${name}.ndjson`);
+  let raw;
   try {
-    const raw = readFileSync(join(dir, `${name}.ndjson`), 'utf8');
+    raw = readFileSync(path, 'utf8');
+  } catch (err) {
+    throw new Error(`Unable to read migration input ${path}: ${err.message}`);
+  }
+  try {
     const lines = raw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     return lines.map((line) => JSON.parse(line));
-  } catch {
-    return [];
+  } catch (err) {
+    throw new Error(`Invalid NDJSON in ${path}: ${err.message}`);
   }
 }
 
@@ -35,10 +41,7 @@ async function importTable(client, mapping, docs, dryRun) {
   if (dryRun) return rows.length;
   for (const row of rows) {
     const cols = Object.keys(row);
-    const params = cols.map((c) => {
-      const v = row[c];
-      return jsonColumns.includes(c) ? JSON.stringify(v === null ? {} : v) : v;
-    });
+    const params = toDatabaseParams(row, jsonColumns);
     const placeholders = cols.map((_, i) => `$${i + 1}`).join(', ');
     // Re-bind the same parameter positions in DO UPDATE SET (Postgres does not
     // accept parameters as excluded.<positional>); keeps the import idempotent.

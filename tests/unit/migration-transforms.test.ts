@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   TABLE_MAPPINGS,
   POST_INTERNAL_FIELDS,
+  REDACTED_STORAGE_OWNER_HASH,
   documentToExport,
   documentToRow,
   flattenTimestamps,
+  toDatabaseParams,
 } from '../../scripts/migration/transforms.mjs';
 
 /**
@@ -64,8 +66,9 @@ describe('documentToExport', () => {
       title: 'Hello',
       storageOwnerHash: 'hmac-value',
     });
-    expect(exported.storageOwnerHash).toBe('__REDACTED_SEE_MANIFEST__');
+    expect(exported.storageOwnerHash).toBe(REDACTED_STORAGE_OWNER_HASH);
     expect(POST_INTERNAL_FIELDS).toContain('storageOwnerHash');
+    expect(() => documentToRow(TABLE_MAPPINGS.posts, exported)).toThrow(/secure manifest/);
   });
 
   it('leaves documents without a storage hash untouched', () => {
@@ -104,22 +107,28 @@ describe('documentToRow', () => {
     });
   });
 
-  it('serializes JSONB columns (reactions, rsvps) as JSON strings', () => {
+  it('serializes JSONB columns exactly once for database parameters', () => {
     const postRow = documentToRow(TABLE_MAPPINGS.posts, {
       id: 'p1',
       title: 't',
       text: 'b',
       reactions: { x: 1 },
     });
-    expect(postRow.reactions).toBe('{"x":1}');
+    expect(postRow.reactions).toEqual({ x: 1 });
+    const postParams = toDatabaseParams(postRow, ['reactions']);
+    const postValue = postParams[Object.keys(postRow).indexOf('reactions')];
+    expect(postValue).toBe('{"x":1}');
+    expect(JSON.parse(postValue as string)).toEqual({ x: 1 });
 
     const eventRow = documentToRow(TABLE_MAPPINGS.events, {
       id: 'e1',
       title: 'March',
       rsvps: [{ role: 'member', status: 'attending', updatedAt: null }],
     });
-    expect(typeof eventRow.rsvps).toBe('string');
-    expect(JSON.parse(eventRow.rsvps as string)).toHaveLength(1);
+    expect(eventRow.rsvps).toEqual([{ role: 'member', status: 'attending', updatedAt: null }]);
+    const eventParams = toDatabaseParams(eventRow, ['rsvps']);
+    const eventValue = eventParams[Object.keys(eventRow).indexOf('rsvps')];
+    expect(JSON.parse(eventValue as string)).toHaveLength(1);
   });
 
   it('maps reply rows with their parent post id', () => {

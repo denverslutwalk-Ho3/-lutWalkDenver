@@ -126,9 +126,11 @@ create table community_agreement_acceptances (
 -- non-reversible address+role keys (unchanged); records are disposable and are
 -- deliberately NOT migrated. expires_at backs the TTL-equivalent cleanup job.
 create table login_rate_limits (
-  address_key       text primary key,
+  address_key       text not null,
+  role              text not null,
   attempts          integer not null default 0,
   window_started_at timestamptz not null,
-  expires_at        timestamptz
+  expires_at        timestamptz,
+  primary key (address_key, role)
 );
 create index on login_rate_limits (expires_at);

@@ -1,14 +1,14 @@
 # Migration Plan: Firebase → Postgres + S3-compatible storage
 
-> **Status: PROPOSED — not started.** No migration code exists in this repository yet.
-> This document is the agreed plan of record. Work happens in the phase order below,
+> **Status: IN PROGRESS — migration tooling and repo abstractions exist; no production cutover has occurred.**
+> This document is the plan of record. Work happens in the phase order below,
 > one mergeable PR per phase, with the site functional between phases.
 >
 > Owner decisions recorded so far (2026-12):
 > - Firebase will be removed from the stack. Mistral remains the AI provider for
 >   `/ai-chat` (the trauma-informed peer-support assistant).
-> - Recommended target: **Supabase, EU region (Frankfurt)** — one open-source vendor
->   replacing database, storage, and sign-in bridge.
+> - Target under owner review: **Supabase, EU region (Frankfurt)** — one open-source vendor
+>   replacing database, storage, and sign-in bridge. Region and DPA require owner verification.
 > - Data: **full migration** of all live community content. Nothing is dropped.
 > - Sequencing: **after the Vercel go-live is complete** (DNS + CSP PR + provider
 >   verification). One change stream at a time.
@@ -21,7 +21,7 @@
 - All pages, components, and visual design.
 - The cookie session model: `sw_auth` (30d) / `sw_admin` (8h), HMAC-signed JWTs
   (`lib/auth.ts`, `lib/auth-edge.ts`), password-versioning, mutually exclusive roles.
-- The shared member/admin password sign-in flows — these never depended on Firebase.
+- The shared-password verification itself uses deployment environment values, but login rate limiting currently depends on Firestore; both must be migrated or replaced together.
 - Middleware, all API route contracts, rate-limiting behavior (fail-closed, 429/503).
 - Mistral for `/ai-chat` (`MISTRAL_API_KEY`, server-only).
 
@@ -131,11 +131,13 @@ create index on login_rate_limits (expires_at);   -- TTL-equivalent cleanup
 |---|---|---|
 | 0 | Owner: create Supabase project (EU/Frankfurt), record DPA, put service keys into Vercel env vars (never in git) | 1 h (owner) |
 | 1 | This doc finalized + schema SQL + `lib/repo/*` data-access layer (thin wrappers; routes untouched, tests unchanged) — **in progress**: `schema.sql` shipped with Phase 2; repo layer started with `posts` (incl. replies) and `messages`, the pattern for the remaining domains | 8–12 h |
-| 2 | `scripts/export-firestore.ts` (→ NDJSON, records per-collection document counts and byte totals) and `scripts/import-postgres.ts` (idempotent, `--dry-run` mode) | 6–8 h |
+| 2 | `scripts/export-firestore.mjs` (→ NDJSON, records per-collection document counts and byte totals) and `scripts/import-postgres.mjs` (idempotent, `--dry-run` mode) — tooling written; input validation and serialization regressions covered; credential-backed run pending | 6–8 h |
 | 3 | Route swaps by domain, one PR each: posts (done) → events (done — `lib/repo/events.ts` behind `events`, `events/[id]`, `events/[id]/rsvp`; date-asc ordering, role-keyed transactional RSVPs, and legacy-array normalization preserved) → messages → gallery → products → ai-agents → reports → community-agreement. Route logic unchanged; repo layer swapped; tests mocked to the repo boundary | 12–20 h |
-| 4 | Storage swap — **in progress**: `lib/repo/storage.ts` is now the only storage-aware module (save, metadata, download, delete); `upload`, `storage`, `posts`, `posts/[id]`, `products`, `products/[id]`, `gallery/[id]` routes call it; `lib/storage-cleanup.ts` retired. Per-post path scoping (`lib/post-storage.ts`), folder allow-lists, size/type validation, and the authenticated-media contract are preserved verbatim in the routes; the single-bucket Firebase layout is preserved until the Supabase cutover, where the public/private split becomes a repo-internal concern | 6–8 h |
-| 5 | Auth: done in two PRs. **PR #29** removed all Firebase provider auth (bridge route, client SDK, `getAdminAuth()`, Web SDK dependency, CSP Google allowances) with the shared-password core untouched. A follow-up PR re-adds the bridge on **Supabase Auth** mirroring PR #19: browser widget → `/api/auth/supabase` → service-role token verification → same fail-closed rate limit → same `sw_auth` cookie. Phone auth needs a Twilio/MessageBird account on the Supabase side | 4–6 h |
-| 6 | Cutover verification, then the removal PR: delete `lib/firebase.ts`, `lib/firebase-admin.ts`, Firebase deps from `package.json`, retire env vars, update README/runbook | 2–4 h |
+| 4 | Storage repo abstraction merged: `lib/repo/storage.ts` is the storage-aware module and the listed routes call it. The single-bucket Firebase layout remains active until the Supabase cutover, where the public/private split becomes a repo-internal concern | 6–8 h |
+| 5 | Auth code merged in two PRs. **PR #29** removed Firebase provider auth with the shared-password core untouched. PR #30 adds the Supabase Auth bridge: browser widget → `/api/auth/supabase` → service-role token verification → same fail-closed rate limit → same `sw_auth` cookie. Community ratification/enablement remains open; phone auth needs a Twilio/MessageBird account | 4–6 h |
+| 6 | Cutover verification, then the removal PR: delete `lib/firebase-admin.ts`, Firebase deps from `package.json`, retire env vars, update README/runbook. Pending | 2–4 h |
+
+Dry-run requires every mapped NDJSON file and rejects malformed input. Redacted `storageOwnerHash` markers are rejected until an approved secure restoration process exists; no production migration has been run.
 
 **Total estimate: 40–60 hours across ~10–12 PRs (3–5 weeks part-time).** Stated
 honestly per the project's verification protocol; this is not a weekend task.
@@ -168,7 +170,7 @@ All tooling is read-only against Firebase and lives in `scripts/migration/`:
 | `schema.sql` | Target Postgres DDL, derived from the real document shapes on `main` | Applied to the Supabase project in Phase 0/1 |
 | `transforms.mjs` | Pure field mappings Firestore→Postgres; unit-tested (11 tests) | — |
 | `preflight-counts.mjs` | Per-collection document counts (incl. `replies`/`audit` subcollections) + Storage file count/bytes/md5 manifest → JSON | `FIREBASE_*` env vars (owner-supplied) |
-| `export-firestore.mjs` | Full NDJSON export per table + `manifest.json` + `storage-manifest.json`; redacts `posts.storageOwnerHash` (ownership HMAC — export separately under encryption) | `FIREBASE_*` env vars |
+| `export-firestore.mjs` | Full NDJSON export per table + `manifest.json` + `storage-manifest.json`; redacts `posts.storageOwnerHash` (ownership HMAC — secure separate restoration remains unimplemented) | `FIREBASE_*` env vars |
 | `import-postgres.mjs` | Idempotent NDJSON→Postgres import (`ON CONFLICT (id) DO UPDATE`); `--dry-run` validates rows with no database | `SUPABASE_DB_URL` (server-side only) |
 | `verify-storage.mjs` | Compares every object against the source manifest (exists, exact bytes, md5) and with `--download` re-downloads each from the target | `FIREBASE_*` + optional `TARGET_*` |
 
@@ -217,3 +219,5 @@ byte sizes, and md5 hashes. `internal_login_rate_limits` is excluded by design
 - **Vendor lock-in direction:** agent system prompts are plain strings and portable
   to any provider; document this in the runbook so the community's tooling survives
   any future vendor decision.
+- **Target storage verification:** `verify-storage.mjs` currently uses Firebase Admin.
+  Supabase S3-compatible verification remains unimplemented and needs an owner-approved approach.
