@@ -10,6 +10,10 @@ vi.mock('@/lib/firebase-admin', () => ({
   getAdminStorage: () => ({}),
 }));
 
+vi.mock('@/lib/supabase-admin', () => ({
+  getSupabaseAdminClient: vi.fn(),
+}));
+
 vi.mock('next/headers', () => ({
   cookies: () => ({
     get: vi.fn(() => undefined),

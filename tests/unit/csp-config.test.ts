@@ -32,12 +32,28 @@ function directive(csp: string, name: string): string[] {
 
 describe('Content-Security-Policy', () => {
   it('restricts all fetch/script/frame traffic to this origin', async () => {
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
     const csp = await getCsp();
 
-    // All data access (auth, database, storage) is server-side only.
+    // All data access (auth verification, database, storage) is server-side.
     expect(directive(csp, 'connect-src')).toEqual(["'self'"]);
     expect(directive(csp, 'script-src')).toEqual(["'self'", "'unsafe-inline'"]);
     expect(directive(csp, 'frame-src')).toEqual(["'none'"]);
+  });
+
+  it('allows only the configured Supabase project origin when the bridge is enabled', async () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example-project.supabase.co';
+    try {
+      const csp = await getCsp();
+      expect(directive(csp, 'connect-src')).toEqual(["'self'", 'https://example-project.supabase.co']);
+      // No script/frame/Google allowances may appear with the bridge.
+      expect(directive(csp, 'script-src')).toEqual(["'self'", "'unsafe-inline'"]);
+      expect(directive(csp, 'frame-src')).toEqual(["'none'"]);
+      expect(directive(csp, 'connect-src')).not.toContain('https://apis.google.com');
+      expect(directive(csp, 'connect-src')).not.toContain('https://*.googleapis.com');
+    } finally {
+      delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    }
   });
 
   it('does not allow Google/Firebase auth endpoints', async () => {
