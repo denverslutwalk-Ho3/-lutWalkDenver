@@ -130,8 +130,8 @@ create index on login_rate_limits (expires_at);   -- TTL-equivalent cleanup
 | Phase | Deliverable | Est. effort |
 |---|---|---|
 | 0 | Owner: create Supabase project (EU/Frankfurt), record DPA, put service keys into Vercel env vars (never in git) | 1 h (owner) |
-| 1 | This doc finalized + schema SQL + `lib/repo/*` data-access layer (thin wrappers; routes untouched, tests unchanged) | 8–12 h |
-| 2 | `scripts/migration/` tooling — **written, not yet run** (see “Phase 2 status” below) | 6–8 h |
+| 1 | This doc finalized + schema SQL + `lib/repo/*` data-access layer (thin wrappers; routes untouched, tests unchanged) — **in progress**: `schema.sql` shipped with Phase 2; repo layer started with `posts` (incl. replies) and `messages`, the pattern for the remaining domains | 8–12 h |
+| 2 | `scripts/export-firestore.ts` (→ NDJSON, records per-collection document counts and byte totals) and `scripts/import-postgres.ts` (idempotent, `--dry-run` mode) | 6–8 h |
 | 3 | Route swaps by domain, one PR each: posts → events → messages → gallery → products → ai-agents → reports → community-agreement. Route logic unchanged; repo layer swapped; tests updated | 12–20 h |
 | 4 | Storage swap: upload, per-post path scoping, authenticated media route, public/private bucket split preserved | 6–8 h |
 | 5 | Auth bridge: shared-password flows untouched; re-add email/Google/phone via Supabase Auth, mirroring PR #19's design (verify token server-side → issue the same `sw_auth` cookie). Note: phone auth needs a Twilio/MessageBird account on the Supabase side | 4–6 h |
@@ -139,6 +139,20 @@ create index on login_rate_limits (expires_at);   -- TTL-equivalent cleanup
 
 **Total estimate: 40–60 hours across ~10–12 PRs (3–5 weeks part-time).** Stated
 honestly per the project's verification protocol; this is not a weekend task.
+
+### Repo-layer pattern (Phase 1)
+
+`lib/repo/` is the only place that knows how data is stored. Rules:
+
+* Routes call repo functions; they never touch the database client directly.
+* Repo functions reproduce current Firestore semantics exactly — transactional
+  reply counters, non-cascading reply deletion, `storageOwnerHash` never leaves
+  the module toward a response, sender labels stay role-derived.
+* Display formatting (timestamps, category normalization) stays in routes; the
+  repo returns storage-shaped records.
+* When a repo function for a domain exists and its tests pass, the Phase 3 swap
+  for that domain can change the storage engine behind it without touching the
+  route's HTTP contract.
 
 ## 5. Data-preservation checklist (full migration)
 
