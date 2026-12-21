@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from '../../../lib/authz';
-import { getAdminStorage } from '../../../lib/firebase-admin';
+import { objectMetadata, downloadObject } from '../../../lib/repo/storage';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ALLOWED_TYPES = new Set([
@@ -33,15 +33,13 @@ export async function GET(request: Request) {
   }
 
   try {
-    const file = getAdminStorage().bucket().file(path);
-    const [exists] = await file.exists();
-    if (!exists) {
+    const metadata = await objectMetadata(path);
+    if (!metadata) {
       return NextResponse.json({ error: 'File not found' }, { status: 404 });
     }
 
-    const [metadata] = await file.getMetadata();
-    const size = Number(metadata.size);
-    const contentType = metadata.contentType ?? '';
+    const size = metadata.size;
+    const contentType = metadata.contentType;
     if (!Number.isSafeInteger(size) || size > MAX_FILE_SIZE) {
       return NextResponse.json({ error: 'File exceeds 10 MB limit' }, { status: 413 });
     }
@@ -49,9 +47,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Unsupported file type' }, { status: 415 });
     }
 
-    const [contents] = await file.download();
-    const body = new Uint8Array(contents.length);
-    body.set(contents);
+    const body = await downloadObject(path);
     return new NextResponse(body, {
       headers: {
         'Cache-Control': 'private, no-store',

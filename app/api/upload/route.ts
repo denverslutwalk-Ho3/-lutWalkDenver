@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { getAdminStorage } from '../../../lib/firebase-admin';
 import { getServerSession } from '../../../lib/authz';
 import { readBodyWithinLimit } from '../../../lib/bounded-body';
 import { ALLOWED_UPLOAD_TYPES, MAX_UPLOAD_FILE_SIZE, MAX_UPLOAD_REQUEST_SIZE } from '../../../lib/upload-constraints';
+import { saveObject } from '../../../lib/repo/storage';
 
 const ALLOWED_FOLDERS = new Set(['archive', 'bulletin', 'community', 'products']);
 const ADMIN_ONLY_FOLDERS = new Set(['archive', 'community', 'products']);
@@ -65,13 +65,8 @@ export async function POST(request: Request) {
     const storagePath = `${folder}/${safeName}`;
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const bucket = getAdminStorage().bucket();
-    const fileRef = bucket.file(storagePath);
 
-    await fileRef.save(buffer, {
-      metadata: { contentType: file.type },
-      resumable: false,
-    });
+    await saveObject(storagePath, buffer, file.type);
 
     const privateUrl = `/api/storage?path=${encodeURIComponent(storagePath)}`;
 
