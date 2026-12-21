@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getAdminDb } from '../../../../lib/firebase-admin';
 import { requireAdmin } from '../../../../lib/authz';
+import { deleteEvent, updateEvent } from '../../../../lib/repo/events';
 
 export async function DELETE(
   _request: Request,
@@ -11,8 +11,7 @@ export async function DELETE(
   }
   const { id } = await params;
   try {
-    const db = getAdminDb();
-    await db.collection('events').doc(id).delete();
+    await deleteEvent(id);
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error('DELETE /api/events/[id] error:', err);
@@ -38,8 +37,7 @@ export async function PATCH(
     if (Object.keys(updates).length === 0) {
       return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
     }
-    const db = getAdminDb();
-    await db.collection('events').doc(id).update(updates);
+    await updateEvent(id, updates);
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error('PATCH /api/events/[id] error:', err);

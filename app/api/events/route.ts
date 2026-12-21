@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getAdminDb } from '../../../lib/firebase-admin';
 import { requireAdmin, requireMemberOrAdmin } from '../../../lib/authz';
-import { FieldValue, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
+import { createEvent, listEvents } from '../../../lib/repo/events';
 
 export async function GET(request: Request) {
   const session = await requireMemberOrAdmin();
@@ -14,17 +13,10 @@ export async function GET(request: Request) {
   const limit = Math.min(Math.max(1, limitParam), 100);
 
   try {
-    const db = getAdminDb();
-    const snap = await db
-      .collection('events')
-      .orderBy('date', 'asc')
-      .limit(limit)
-      .get();
-
-    const events = snap.docs
-      .map((doc: QueryDocumentSnapshot) => ({ id: doc.id, ...doc.data() } as { id: string; archived?: boolean }))
+    const events = await listEvents(limit);
+    const visible = events
       .filter((event) => session.role === 'admin' || event.archived !== true);
-    return NextResponse.json({ events });
+    return NextResponse.json({ events: visible });
   } catch (err) {
     console.error('GET /api/events error:', err);
     return NextResponse.json({ error: 'Failed to load events' }, { status: 500 });
@@ -33,7 +25,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   if (!(await requireAdmin())) {
-    return NextResponse.json({ error: 'Forbidden — admin access required' }, { status: 403 });
+    return NextResponse.json({ error: 'Forbidden \u2014 admin access required' }, { status: 403 });
   }
 
   try {
@@ -55,19 +47,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'title and date are required' }, { status: 400 });
     }
 
-    const db = getAdminDb();
-    const ref = await db.collection('events').add({
-      title,
-      date,
-      time,
-      location,
-      description,
-      archived: false,
-      rsvps: [],
-      createdAt: FieldValue.serverTimestamp(),
-    });
-
-    return NextResponse.json({ id: ref.id }, { status: 201 });
+    const { id } = await createEvent({ title, date, time, location, description });
+    return NextResponse.json({ id }, { status: 201 });
   } catch (err) {
     console.error('POST /api/events error:', err);
     return NextResponse.json({ error: 'Failed to create event' }, { status: 500 });
