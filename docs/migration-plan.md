@@ -158,6 +158,33 @@ honestly per the project's verification protocol; this is not a weekend task.
 
 1. Pre-flight: record per-collection document counts and per-bucket file counts +
    byte sizes in this file (append a "Pre-flight counts" section when run).
+
+### Phase 2 status (tooling written 2026-12; awaiting credentials to run)
+
+All tooling is read-only against Firebase and lives in `scripts/migration/`:
+
+| Script | Purpose | Requires |
+|---|---|---|
+| `schema.sql` | Target Postgres DDL, derived from the real document shapes on `main` | Applied to the Supabase project in Phase 0/1 |
+| `transforms.mjs` | Pure field mappings Firestore→Postgres; unit-tested (11 tests) | — |
+| `preflight-counts.mjs` | Per-collection document counts (incl. `replies`/`audit` subcollections) + Storage file count/bytes/md5 manifest → JSON | `FIREBASE_*` env vars (owner-supplied) |
+| `export-firestore.mjs` | Full NDJSON export per table + `manifest.json` + `storage-manifest.json`; redacts `posts.storageOwnerHash` (ownership HMAC — export separately under encryption) | `FIREBASE_*` env vars |
+| `import-postgres.mjs` | Idempotent NDJSON→Postgres import (`ON CONFLICT (id) DO UPDATE`); `--dry-run` validates rows with no database | `SUPABASE_DB_URL` (server-side only) |
+| `verify-storage.mjs` | Compares every object against the source manifest (exists, exact bytes, md5) and with `--download` re-downloads each from the target | `FIREBASE_*` + optional `TARGET_*` |
+
+**Pre-flight counts — TO BE RECORDED.** These numbers cannot be produced without
+the service-account credentials and will be appended here, verbatim from the
+manifest, the first time `preflight-counts.mjs` is run:
+
+```
+(pre-flight manifest pending — run:
+  node scripts/migration/preflight-counts.mjs --out docs/migration-preflight.json
+with FIREBASE_* env vars set locally; never commit the credentials)
+```
+
+The import must match the manifest exactly: per-table row counts, per-object
+byte sizes, and md5 hashes. `internal_login_rate_limits` is excluded by design
+(disposable, self-expiring).
 2. Migrate all live content: posts, replies, messages, events, RSVPs, products,
    gallery assets, ai agents, reports, audit log, agreement acceptances.
 3. Do **not** migrate `internal_login_rate_limits` (self-expiring, disposable).
