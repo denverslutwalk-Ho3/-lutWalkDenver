@@ -45,6 +45,7 @@ import {
   createPost,
   createReply,
   deletePostWithReplies,
+  deleteReply,
   getPost,
   listRecentPosts,
   listReplies,
@@ -170,6 +171,38 @@ describe('posts repo', () => {
     db.runTransaction.mockImplementation(async (fn) => fn(transaction));
     expect(await createReply('gone', { text: 'hi', sender: 'Member' })).toBeNull();
     expect(transaction.create).not.toHaveBeenCalled();
+  });
+
+  it('deleteReply removes the reply and decrements replyCount transactionally', async () => {
+    const { db } = mockDb();
+    const transaction = {
+      get: vi.fn().mockResolvedValue({ exists: true }),
+      delete: vi.fn(),
+      update: vi.fn(),
+    };
+    db.runTransaction.mockImplementation(async (fn) => fn(transaction));
+    const replyRef = { ...mocks.docRef(), id: 'r1' };
+    mocks.repliesCollection.doc.mockReturnValue(replyRef);
+    expect(await deleteReply('p1', 'r1')).toBe(true);
+    expect(transaction.get).toHaveBeenCalledWith(replyRef);
+    expect(transaction.delete).toHaveBeenCalledWith(replyRef);
+    expect(transaction.update).toHaveBeenCalledWith(
+      mocks.postDocRef,
+      { replyCount: expect.anything() },
+    );
+  });
+
+  it('deleteReply reports false when the reply no longer exists', async () => {
+    const { db } = mockDb();
+    const transaction = {
+      get: vi.fn().mockResolvedValue({ exists: false }),
+      delete: vi.fn(),
+      update: vi.fn(),
+    };
+    db.runTransaction.mockImplementation(async (fn) => fn(transaction));
+    expect(await deleteReply('p1', 'gone')).toBe(false);
+    expect(transaction.delete).not.toHaveBeenCalled();
+    expect(transaction.update).not.toHaveBeenCalled();
   });
 
   it('updatePost delegates the validated field patch', async () => {
