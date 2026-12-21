@@ -3,9 +3,9 @@ import nextConfig from '../../next.config.mjs';
 
 /**
  * Guards the Content-Security-Policy that next.config.mjs applies to every
- * route. The CSP must keep allowing the client-side Firebase Auth endpoints
- * used by app/components/FirebaseSignIn.tsx (email/password, Google popup,
- * phone via reCAPTCHA) without re-opening holes the policy exists to close.
+ * route. Sign-in is shared-password only (server-side), so the policy must
+ * keep the browser talking exclusively to this origin and must not re-open
+ * holes for third-party auth endpoints.
  */
 
 type HeaderRule = { key: string; value: string };
@@ -31,29 +31,31 @@ function directive(csp: string, name: string): string[] {
 }
 
 describe('Content-Security-Policy', () => {
-  it('allows the Firebase Auth endpoints required by FirebaseSignIn', async () => {
+  it('restricts all fetch/script/frame traffic to this origin', async () => {
     const csp = await getCsp();
 
-    const connect = directive(csp, 'connect-src');
-    expect(connect).toContain("'self'");
-    expect(connect).toContain('https://apis.google.com');
-    expect(connect).toContain('https://*.googleapis.com');
-
-    // Phone sign-in loads the reCAPTCHA script and renders its widget in a
-    // Google-hosted iframe.
-    expect(directive(csp, 'script-src')).toContain('https://www.gstatic.com');
-    expect(directive(csp, 'script-src')).toContain('https://www.google.com');
-    expect(directive(csp, 'script-src')).toContain('https://apis.google.com');
-    expect(directive(csp, 'img-src')).toContain('https://www.google.com');
-    expect(directive(csp, 'frame-src')).toContain('https://www.google.com');
+    // All data access (auth, database, storage) is server-side only.
+    expect(directive(csp, 'connect-src')).toEqual(["'self'"]);
+    expect(directive(csp, 'script-src')).toEqual(["'self'", "'unsafe-inline'"]);
+    expect(directive(csp, 'frame-src')).toEqual(["'none'"]);
   });
 
-  it('does not allow client-side Firestore/Realtime Database connections', async () => {
-    // Firestore and Storage are server-side only; the browser never talks to
-    // firebaseio.com directly.
+  it('does not allow Google/Firebase auth endpoints', async () => {
+    // Removed with the provider sign-in bridge; these origins must not creep
+    // back in without a client-side auth flow returning to the codebase.
     const csp = await getCsp();
-    expect(directive(csp, 'connect-src')).not.toContain('https://*.firebaseio.com');
-    expect(directive(csp, 'connect-src')).not.toContain('wss://*.firebaseio.com');
+    for (const origin of [
+      'https://apis.google.com',
+      'https://*.googleapis.com',
+      'https://www.gstatic.com',
+      'https://www.google.com',
+      'https://*.firebaseio.com',
+      'wss://*.firebaseio.com',
+    ]) {
+      for (const name of ['connect-src', 'script-src', 'img-src', 'frame-src']) {
+        expect(directive(csp, name), `${origin} absent from ${name}`).not.toContain(origin);
+      }
+    }
   });
 
   it('keeps the hardening directives intact', async () => {
