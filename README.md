@@ -19,11 +19,12 @@ This section records the development sequence agreed for the site. It describes 
 | 7 | Build reporting and moderation workflows | Initial implementation done — report reasons and statuses in `lib/reporting.ts`, `/api/reports`, and the admin report queue with audit entries |
 | 8 | Evaluate individual member accounts | Deferred until the community requires individual identity and permissions |
 | 9 | Complete independent testing and deployment review | In progress — CI exists and the app is deployed on Vercel (`lut-walk-denver.vercel.app`, verified serving on 2026-11-21); custom-domain connection and an independent security review are outstanding |
+| 10 | Migrate data and storage from Firebase (US) to Supabase (EU) — see [`docs/migration-plan.md`](docs/migration-plan.md) | In progress — plan of record merged; Phase 2 tooling, Phase 1 repo layer, and Phase 3 posts routes are merged; Phase 5 auth is done (Firebase provider sign-in removed, optional Supabase bridge added in PRs #29–#30); Phases 3 (remaining domains) and 4 (storage) are next; cutover and data migration are pending |
 
 ### Project constraints
 
 - Preserve accessible mobile layouts.
-- Preserve compatibility with existing Firestore posts and reply subcollections.
+- Until the cutover completes, preserve compatibility with existing Firestore posts and reply subcollections; after the cutover, all data lives in Supabase Postgres with a 30-day rollback window.
 - Keep the shared-member and organizer authentication model.
 - Do not add an external search dependency.
 - Do not create public member profiles.
@@ -52,7 +53,7 @@ Versions above are the locked versions from `package-lock.json`, not only the ra
 
 The UI uses custom React components and custom CSS in `app/globals.css`. No separate UI component library or CSS framework is installed. There is no client-side Firebase SDK: all Firebase access (Firestore and Storage) happens server-side through Firebase Admin. The former client-side SDK and provider sign-in bridge were removed during the Firebase-to-Postgres migration (see [`docs/migration-plan.md`](docs/migration-plan.md)).
 
-External integrations implemented in the source are Firebase Admin with Cloud Firestore and Firebase Storage, plus a server-to-Mistral HTTP API for `/ai-chat`. Their live availability is not established by this repository alone. `APIFY_API_TOKEN` appears only in `.env.example`; no application code reads it.
+External integrations implemented in the source are Firebase Admin with Cloud Firestore and Firebase Storage (being migrated to Supabase Postgres/Storage — see step 10 above), the optional Supabase Auth sign-in bridge on `/login`, and a server-to-Mistral HTTP API for `/ai-chat`. Their live availability is not established by this repository alone. `APIFY_API_TOKEN` appears only in `.env.example`; no application code reads it.
 
 ## Application features
 
@@ -110,6 +111,7 @@ This is a server-rendered Next.js App Router application rather than a static-ex
 - Firebase Storage files are served through authenticated `/api/storage` URLs or the allowlisted `/api/archive-media/[filename]` route.
 - React components call `/api/*` endpoints and update their local state.
 - `next.config.mjs` sets response headers: a Content-Security-Policy, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`, and `noindex` headers on member and admin paths.
+- The browser loads only first-party resources: the Content-Security-Policy pins `script-src` and `font-src` to this site, and there is no analytics, advertising, or tracking code in the repository (the former Firebase Analytics module was removed in PR #29). This matches the privacy notice on `/privacy`.
 
 ### Authentication flow
 
