@@ -27,18 +27,35 @@ export function evaluateLoginAttempt(
   return { allowed: true, state: { ...state, attempts: state.attempts + 1 } };
 }
 
-function getRateLimitDocumentId(request: Request, role: LoginRole) {
-  const secret = process.env.AUTH_SECRET;
-  if (!secret) throw new Error('AUTH_SECRET is not configured');
-
+/**
+ * Resolves the client address used to key the rate limit. The last
+ * X-Forwarded-For entry is the address appended by the nearest trusted proxy
+ * (Vercel appends the real client IP), so earlier client-supplied entries are
+ * never trusted. Next.js's own server fills a missing X-Forwarded-For from the
+ * socket remote address, so this only throws when requests arrive through
+ * something other than the Next server runtime. Failing closed here is
+ * deliberate: a shared fallback bucket would let one client lock out every
+ * other client that also lacks headers, while a per-request fallback would
+ * disable throttling entirely.
+ */
+export function resolveRateLimitAddress(request: Request): string {
   const forwardedAddresses = request.headers.get('x-forwarded-for')
     ?.split(',')
     .map((address) => address.trim())
     .filter(Boolean);
   const address = forwardedAddresses?.at(-1)
-    || request.headers.get('x-real-ip')?.trim()
-    || 'unknown';
+    || request.headers.get('x-real-ip')?.trim();
+  if (!address) {
+    throw new Error('Unable to determine client address for login rate limiting');
+  }
+  return address;
+}
 
+function getRateLimitDocumentId(request: Request, role: LoginRole) {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret) throw new Error('AUTH_SECRET is not configured');
+
+  const address = resolveRateLimitAddress(request);
   return createHmac('sha256', secret).update(`${role}\0${address}`).digest('hex');
 }
 

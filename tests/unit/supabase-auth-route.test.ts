@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
   consumeLoginAttempt: vi.fn(),
   clearLoginAttempts: vi.fn(),
+  isMemberLoginConfigured: vi.fn(),
   isAuthSecretConfigured: vi.fn(),
   isFirebaseAdminEnvConfigured: vi.fn(),
   getMissingFirebaseAdminEnvVars: vi.fn(),
@@ -18,6 +19,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../lib/supabase-admin', () => ({
   getSupabaseAdminClient: () => ({ auth: { getUser: mocks.getUser } }),
+}));
+vi.mock('../../lib/passwords', () => ({
+  isMemberLoginConfigured: mocks.isMemberLoginConfigured,
 }));
 vi.mock('../../lib/login-rate-limit', () => ({
   consumeLoginAttempt: mocks.consumeLoginAttempt,
@@ -46,6 +50,7 @@ describe('POST /api/auth/supabase', () => {
     mocks.consumeLoginAttempt.mockResolvedValue({ allowed: true, retryAfterSeconds: 900 });
     mocks.clearLoginAttempts.mockResolvedValue(undefined);
     mocks.getUser.mockReset();
+    mocks.isMemberLoginConfigured.mockReturnValue(true);
     mocks.isAuthSecretConfigured.mockReturnValue(true);
     mocks.isFirebaseAdminEnvConfigured.mockReturnValue(true);
     mocks.getMissingFirebaseAdminEnvVars.mockReturnValue([]);
@@ -64,6 +69,16 @@ describe('POST /api/auth/supabase', () => {
       new Request('http://localhost/api/auth/supabase', { method: 'POST', body: 'not-json' }),
     );
     expect(response.status).toBe(400);
+  });
+
+  it('stays locked when member access is not configured', async () => {
+    mocks.isMemberLoginConfigured.mockReturnValue(false);
+
+    const response = await POST(makeRequest({ idToken: 'valid-token' }));
+    expect(response.status).toBe(503);
+    expect(mocks.consumeLoginAttempt).not.toHaveBeenCalled();
+    expect(mocks.getUser).not.toHaveBeenCalled();
+    expect(response.headers.get('set-cookie')).toBeNull();
   });
 
   it('returns 429 without verifying when the rate limit is exhausted', async () => {
