@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",
+    "@vercel/speed-insights": "^2.1.1",
     "firebase-admin": "^14.2.0",
     "next": "^15.4.1",
     "react": "^19.1.0",
