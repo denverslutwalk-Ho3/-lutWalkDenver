@@ -1,0 +1,30 @@
+{
+  "name": "SlutWalk Denver",
+  "short_name": "$lutWalk",
+  "description": "A survivor-led community space for SlutWalk Denver.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0e0b0d",
+  "theme_color": "#0e0b0d",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["social", "lifestyle"],
+  "shortcuts": [
+    {
+      "name": "Bulletin Board",
+      "url": "/bulletin",
+      "description": "Community announcements and discussion"
+    },
+    {
+      "name": "Calendar",
+      "url": "/calendar",
+      "description": "Upcoming events and workshops"
+    }
+  ]
+}
