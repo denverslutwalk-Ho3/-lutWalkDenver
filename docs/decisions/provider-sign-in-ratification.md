@@ -21,7 +21,7 @@ The README defers individual member accounts (step 8) "until the community requi
 2. **Enable the bridge.** Requires Phase 0 of the migration plan: a Supabase EU project, the four `SUPABASE*` environment variables in Vercel, provider enablement in the Supabase dashboard, the production domain added to the Auth redirect allow-list, and a Twilio/MessageBird account if phone sign-in is wanted.
 3. **Remove the bridge entirely.** Simplest privacy posture: deletes PR #30's code and reverts to shared-password-only access.
 
-## What the decision does not change
+## Security impact
 
 - The shared-password core (`MEMBER_PASSWORD` / `ADMIN_PASSWORD`, `sw_auth` / `sw_admin` cookies) in every option.
 - The role boundary: provider sign-ins never grant the admin role.
