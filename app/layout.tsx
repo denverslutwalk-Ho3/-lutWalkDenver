@@ -4,6 +4,7 @@ import './globals.css';
 import SiteHeader from './components/SiteHeader';
 import Footer from './components/Footer';
 import { SpeedInsights } from '@vercel/speed-insights/next';
+import { Analytics } from '@vercel/analytics/next';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://slutwalkdenver.gay'),
@@ -85,6 +86,7 @@ export default function RootLayout({
         </div>
         <Footer />
         <SpeedInsights />
+        <Analytics />
       </body>
     </html>
   );

@@ -111,7 +111,7 @@ This is a server-rendered Next.js App Router application rather than a static-ex
 - Firebase Storage files are served through authenticated `/api/storage` URLs or the allowlisted `/api/archive-media/[filename]` route.
 - React components call `/api/*` endpoints and update their local state.
 - `next.config.mjs` sets response headers: a Content-Security-Policy, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`, and `noindex` headers on member and admin paths.
-- The browser loads no analytics, advertising, or tracking script. The application does make direct, disclosed third-party requests when features are used: Supabase processes optional provider sign-in, and Mistral receives `/ai-chat` messages. Firebase Analytics is not used. These distinctions are documented in the [privacy policy](app/privacy/page.tsx).
+- The browser loads Vercel Analytics and Vercel Speed Insights scripts on all pages, which collect usage and performance data processed by Vercel; there are no advertising trackers. The application also makes direct, disclosed third-party requests when features are used: Supabase processes optional provider sign-in, and Mistral receives `/ai-chat` messages. Firebase Analytics is not used. These distinctions are documented in the [privacy policy](app/privacy/page.tsx).
 
 ### Authentication flow
 

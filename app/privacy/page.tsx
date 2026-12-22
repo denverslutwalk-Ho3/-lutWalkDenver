@@ -43,11 +43,14 @@ export default function PrivacyPage() {
             later; without TTL configuration, records may remain in Firestore.
           </li>
           <li>
-            <strong>Analytics and tracking.</strong> There is no analytics,
-            advertising, or tracking script on this site. Optional provider
-            sign-in sends authentication data to Supabase, and using the AI
-            assistant sends the submitted conversation to Mistral. These are
-            feature-specific third-party disclosures, not analytics.
+            <strong>Analytics and tracking.</strong> This site uses Vercel
+            Analytics and Vercel Speed Insights, which collect usage and
+            performance data (page views and Web Vitals metrics) and process
+            it under the terms of Vercel. These scripts load on all pages of
+            the site, including member-only pages. There are no advertising
+            trackers. Optional provider sign-in sends authentication data to
+            Supabase, and using the AI assistant sends the submitted
+            conversation to Mistral.
           </li>
         </ul>
 
