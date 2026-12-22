@@ -7,6 +7,10 @@ const mocks = vi.hoisted(() => ({
   verifyMemberPassword: vi.fn(),
   signToken: vi.fn(),
   memberPasswordVersion: vi.fn(),
+  isAuthSecretConfigured: vi.fn(),
+  isFirebaseAdminEnvConfigured: vi.fn(),
+  getMissingFirebaseAdminEnvVars: vi.fn(),
+  describeLoginDependencyError: vi.fn(),
 }));
 
 vi.mock('../../lib/login-rate-limit', () => ({
@@ -27,6 +31,13 @@ vi.mock('../../lib/session-version', () => ({
   memberPasswordVersion: mocks.memberPasswordVersion,
 }));
 
+vi.mock('../../lib/login-env', () => ({
+  isAuthSecretConfigured: mocks.isAuthSecretConfigured,
+  isFirebaseAdminEnvConfigured: mocks.isFirebaseAdminEnvConfigured,
+  getMissingFirebaseAdminEnvVars: mocks.getMissingFirebaseAdminEnvVars,
+  describeLoginDependencyError: mocks.describeLoginDependencyError,
+}));
+
 import { POST } from '../../app/api/auth/login/route';
 
 describe('POST /api/auth/login', () => {
@@ -36,6 +47,10 @@ describe('POST /api/auth/login', () => {
     mocks.consumeLoginAttempt.mockResolvedValue({ allowed: true });
     mocks.clearLoginAttempts.mockResolvedValue(undefined);
     mocks.memberPasswordVersion.mockReturnValue('test-version');
+    mocks.isAuthSecretConfigured.mockReturnValue(true);
+    mocks.isFirebaseAdminEnvConfigured.mockReturnValue(true);
+    mocks.getMissingFirebaseAdminEnvVars.mockReturnValue([]);
+    mocks.describeLoginDependencyError.mockReturnValue('login_dependency_unknown');
   });
 
   it('rejects an incorrect member password', async () => {
@@ -110,5 +125,18 @@ describe('POST /api/auth/login', () => {
     expect(response.headers.get('retry-after')).toBe('900');
     expect(mocks.verifyMemberPassword).not.toHaveBeenCalled();
     expect(mocks.signToken).not.toHaveBeenCalled();
+  });
+
+  it('stays locked when AUTH_SECRET is not configured', async () => {
+    mocks.isAuthSecretConfigured.mockReturnValue(false);
+
+    const response = await POST(new Request('http://localhost/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ password: 'authorized-test-password' }),
+      headers: { 'Content-Type': 'application/json' },
+    }));
+
+    expect(response.status).toBe(503);
+    expect(mocks.consumeLoginAttempt).not.toHaveBeenCalled();
   });
 });

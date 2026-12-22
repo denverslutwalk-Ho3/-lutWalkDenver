@@ -27,3 +27,39 @@ export function isAuthSecretConfigured(): boolean {
 export function isFirebaseAdminEnvConfigured(): boolean {
   return FIREBASE_ADMIN_ENV_VARS.every((name) => isEnvSet(name));
 }
+
+export function getMissingFirebaseAdminEnvVars(): string[] {
+  return FIREBASE_ADMIN_ENV_VARS.filter((name) => !isEnvSet(name));
+}
+
+export function describeLoginDependencyError(error: unknown): string {
+  if (error instanceof Error) {
+    if (/Firebase Admin SDK is not configured/i.test(error.message)) {
+      return 'firebase_admin_not_configured';
+    }
+    if (/FIREBASE_PRIVATE_KEY is malformed/i.test(error.message)) {
+      return 'firebase_private_key_malformed';
+    }
+    if (/AUTH_SECRET is not configured/i.test(error.message)) {
+      return 'auth_secret_not_configured';
+    }
+  }
+
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === 'number') {
+      if (code === 5) return 'firestore_not_found';
+      if (code === 7) return 'firestore_permission_denied';
+      if (code === 14) return 'firestore_unavailable';
+    }
+  }
+
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === 'string') {
+      return `firebase_error_${code.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
+    }
+  }
+
+  return 'login_dependency_unknown';
+}

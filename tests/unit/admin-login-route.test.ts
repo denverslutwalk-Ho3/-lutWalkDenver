@@ -7,6 +7,10 @@ const mocks = vi.hoisted(() => ({
   verifyAdminPassword: vi.fn(),
   signToken: vi.fn(),
   adminPasswordVersion: vi.fn(),
+  isAuthSecretConfigured: vi.fn(),
+  isFirebaseAdminEnvConfigured: vi.fn(),
+  getMissingFirebaseAdminEnvVars: vi.fn(),
+  describeLoginDependencyError: vi.fn(),
 }));
 
 vi.mock('../../lib/login-rate-limit', () => ({
@@ -25,6 +29,13 @@ vi.mock('../../lib/auth', () => ({
 
 vi.mock('../../lib/session-version', () => ({
   adminPasswordVersion: mocks.adminPasswordVersion,
+}));
+
+vi.mock('../../lib/login-env', () => ({
+  isAuthSecretConfigured: mocks.isAuthSecretConfigured,
+  isFirebaseAdminEnvConfigured: mocks.isFirebaseAdminEnvConfigured,
+  getMissingFirebaseAdminEnvVars: mocks.getMissingFirebaseAdminEnvVars,
+  describeLoginDependencyError: mocks.describeLoginDependencyError,
 }));
 
 import { POST } from '../../app/api/auth/admin-login/route';
@@ -48,6 +59,10 @@ describe('POST /api/auth/admin-login', () => {
     mocks.clearLoginAttempts.mockResolvedValue(undefined);
     mocks.adminPasswordVersion.mockReturnValue('test-admin-version');
     mocks.signToken.mockReturnValue('signed-admin-token');
+    mocks.isAuthSecretConfigured.mockReturnValue(true);
+    mocks.isFirebaseAdminEnvConfigured.mockReturnValue(true);
+    mocks.getMissingFirebaseAdminEnvVars.mockReturnValue([]);
+    mocks.describeLoginDependencyError.mockReturnValue('login_dependency_unknown');
   });
 
   it('rejects an incorrect administrator password', async () => {
@@ -108,5 +123,19 @@ describe('POST /api/auth/admin-login', () => {
 
     expect(response.status).toBe(503);
     expect(mocks.signToken).not.toHaveBeenCalled();
+  });
+
+  it('stays locked when Firebase Admin variables are not configured', async () => {
+    mocks.isFirebaseAdminEnvConfigured.mockReturnValue(false);
+    mocks.getMissingFirebaseAdminEnvVars.mockReturnValue([
+      'FIREBASE_PROJECT_ID',
+      'FIREBASE_CLIENT_EMAIL',
+      'FIREBASE_PRIVATE_KEY',
+    ]);
+
+    const response = await POST(adminLoginRequest());
+
+    expect(response.status).toBe(503);
+    expect(mocks.consumeLoginAttempt).not.toHaveBeenCalled();
   });
 });

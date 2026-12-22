@@ -10,6 +10,10 @@ const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
   consumeLoginAttempt: vi.fn(),
   clearLoginAttempts: vi.fn(),
+  isAuthSecretConfigured: vi.fn(),
+  isFirebaseAdminEnvConfigured: vi.fn(),
+  getMissingFirebaseAdminEnvVars: vi.fn(),
+  describeLoginDependencyError: vi.fn(),
 }));
 
 vi.mock('../../lib/supabase-admin', () => ({
@@ -18,6 +22,12 @@ vi.mock('../../lib/supabase-admin', () => ({
 vi.mock('../../lib/login-rate-limit', () => ({
   consumeLoginAttempt: mocks.consumeLoginAttempt,
   clearLoginAttempts: mocks.clearLoginAttempts,
+}));
+vi.mock('../../lib/login-env', () => ({
+  isAuthSecretConfigured: mocks.isAuthSecretConfigured,
+  isFirebaseAdminEnvConfigured: mocks.isFirebaseAdminEnvConfigured,
+  getMissingFirebaseAdminEnvVars: mocks.getMissingFirebaseAdminEnvVars,
+  describeLoginDependencyError: mocks.describeLoginDependencyError,
 }));
 
 import { POST } from '../../app/api/auth/supabase/route';
@@ -36,6 +46,10 @@ describe('POST /api/auth/supabase', () => {
     mocks.consumeLoginAttempt.mockResolvedValue({ allowed: true, retryAfterSeconds: 900 });
     mocks.clearLoginAttempts.mockResolvedValue(undefined);
     mocks.getUser.mockReset();
+    mocks.isAuthSecretConfigured.mockReturnValue(true);
+    mocks.isFirebaseAdminEnvConfigured.mockReturnValue(true);
+    mocks.getMissingFirebaseAdminEnvVars.mockReturnValue([]);
+    mocks.describeLoginDependencyError.mockReturnValue('login_dependency_unknown');
   });
 
   it('rejects a missing token before any verification or rate-limit write', async () => {

@@ -4,6 +4,12 @@ import { signToken } from '../../../../lib/auth';
 import { isAdminLoginConfigured, verifyAdminPassword } from '../../../../lib/passwords';
 import { clearLoginAttempts, consumeLoginAttempt } from '../../../../lib/login-rate-limit';
 import { adminPasswordVersion } from '../../../../lib/session-version';
+import {
+  describeLoginDependencyError,
+  getMissingFirebaseAdminEnvVars,
+  isAuthSecretConfigured,
+  isFirebaseAdminEnvConfigured,
+} from '../../../../lib/login-env';
 
 const ADMIN_TOKEN_MAX_AGE = 60 * 60 * 8; // 8 hours
 
@@ -17,11 +23,31 @@ export async function POST(request: Request) {
     );
   }
 
+  if (!isAuthSecretConfigured()) {
+    console.error('Admin login preflight unavailable: auth_secret_not_configured');
+    return NextResponse.json(
+      { ok: false, message: 'Sign-in is temporarily unavailable. Please try again later.' },
+      { status: 503 },
+    );
+  }
+
+  if (!isFirebaseAdminEnvConfigured()) {
+    console.error(
+      `Admin login preflight unavailable: missing_firebase_admin_env=${getMissingFirebaseAdminEnvVars().join(',')}`,
+    );
+    return NextResponse.json(
+      { ok: false, message: 'Sign-in is temporarily unavailable. Please try again later.' },
+      { status: 503 },
+    );
+  }
+
   let rateLimit: Awaited<ReturnType<typeof consumeLoginAttempt>>;
   try {
     rateLimit = await consumeLoginAttempt(request, 'admin');
   } catch (err) {
-    console.error('Admin login rate limit unavailable:', err);
+    console.error(
+      `Admin login rate limit unavailable: ${describeLoginDependencyError(err)}`,
+    );
     return NextResponse.json(
       { ok: false, message: 'Sign-in is temporarily unavailable. Please try again later.' },
       { status: 503 },

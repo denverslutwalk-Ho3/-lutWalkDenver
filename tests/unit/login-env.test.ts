@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  describeLoginDependencyError,
+  getMissingFirebaseAdminEnvVars,
   isAuthSecretConfigured,
   isFirebaseAdminEnvConfigured,
 } from '../../lib/login-env';
@@ -51,5 +53,32 @@ describe('login env presence checks', () => {
     process.env.FIREBASE_PRIVATE_KEY = '-----BEGIN PRIVATE KEY-----\\nkey';
     delete process.env.FIREBASE_PROJECT_ID;
     expect(isFirebaseAdminEnvConfigured()).toBe(false);
+  });
+
+  it('names only missing Firebase Admin variables', () => {
+    process.env.FIREBASE_PROJECT_ID = 'project';
+    delete process.env.FIREBASE_CLIENT_EMAIL;
+    delete process.env.FIREBASE_PRIVATE_KEY;
+
+    expect(getMissingFirebaseAdminEnvVars()).toEqual([
+      'FIREBASE_CLIENT_EMAIL',
+      'FIREBASE_PRIVATE_KEY',
+    ]);
+  });
+
+  it('redacts login dependency exceptions to stable categories', () => {
+    expect(describeLoginDependencyError(
+      new Error('FIREBASE_PRIVATE_KEY is malformed: secret=do-not-print'),
+    )).toBe('firebase_private_key_malformed');
+    expect(describeLoginDependencyError(
+      new Error('Firebase Admin SDK is not configured. Missing or empty: FIREBASE_PROJECT_ID'),
+    )).toBe('firebase_admin_not_configured');
+    expect(describeLoginDependencyError({ code: 7 })).toBe('firestore_permission_denied');
+    expect(describeLoginDependencyError({ code: 'UNAVAILABLE' })).toBe(
+      'firebase_error_unavailable',
+    );
+    expect(describeLoginDependencyError(new Error('secret=do-not-print'))).toBe(
+      'login_dependency_unknown',
+    );
   });
 });

@@ -4,6 +4,12 @@ import { signToken } from '../../../../lib/auth';
 import { isMemberLoginConfigured, verifyMemberPassword } from '../../../../lib/passwords';
 import { clearLoginAttempts, consumeLoginAttempt } from '../../../../lib/login-rate-limit';
 import { memberPasswordVersion } from '../../../../lib/session-version';
+import {
+  describeLoginDependencyError,
+  getMissingFirebaseAdminEnvVars,
+  isAuthSecretConfigured,
+  isFirebaseAdminEnvConfigured,
+} from '../../../../lib/login-env';
 
 // SameSite=Lax on the session cookie already blocks cross-site form/fetch
 // POSTs from carrying credentials, so no separate Origin comparison is needed
@@ -16,11 +22,31 @@ export async function POST(request: Request) {
     );
   }
 
+  if (!isAuthSecretConfigured()) {
+    console.error('Member login preflight unavailable: auth_secret_not_configured');
+    return NextResponse.json(
+      { ok: false, message: 'Sign-in is temporarily unavailable. Please try again later.' },
+      { status: 503 },
+    );
+  }
+
+  if (!isFirebaseAdminEnvConfigured()) {
+    console.error(
+      `Member login preflight unavailable: missing_firebase_admin_env=${getMissingFirebaseAdminEnvVars().join(',')}`,
+    );
+    return NextResponse.json(
+      { ok: false, message: 'Sign-in is temporarily unavailable. Please try again later.' },
+      { status: 503 },
+    );
+  }
+
   let rateLimit: Awaited<ReturnType<typeof consumeLoginAttempt>>;
   try {
     rateLimit = await consumeLoginAttempt(request, 'member');
   } catch (err) {
-    console.error('Member login rate limit unavailable:', err);
+    console.error(
+      `Member login rate limit unavailable: ${describeLoginDependencyError(err)}`,
+    );
     return NextResponse.json(
       { ok: false, message: 'Sign-in is temporarily unavailable. Please try again later.' },
       { status: 503 },
