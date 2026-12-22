@@ -8,6 +8,7 @@ import {
   REDACTED_STORAGE_OWNER_HASH,
   TABLE_MAPPINGS,
 } from '../../scripts/migration/transforms.mjs';
+import { encryptOwnerHashes } from '../../scripts/migration/owner-hashes.mjs';
 
 const script = resolve(process.cwd(), 'scripts/migration/import-postgres.mjs');
 const directories: string[] = [];
@@ -21,9 +22,10 @@ function makeExportDirectory() {
   return directory;
 }
 
-function runDryRun(directory: string) {
-  return spawnSync(process.execPath, [script, '--export-dir', directory, '--dry-run'], {
+function runDryRun(directory: string, extraArgs: string[] = [], env: Record<string, string> = {}) {
+  return spawnSync(process.execPath, [script, '--export-dir', directory, '--dry-run', ...extraArgs], {
     encoding: 'utf8',
+    env: { ...process.env, ...env },
   });
 }
 
@@ -62,7 +64,7 @@ describe('migration import input validation', () => {
     expect(result.stderr).toContain('Invalid NDJSON');
   });
 
-  it('fails closed when an ownership hash was redacted', () => {
+  it('imports redacted ownership hashes as NULL and reports them', () => {
     const directory = makeExportDirectory();
     writeFileSync(
       join(directory, 'posts.ndjson'),
@@ -71,7 +73,41 @@ describe('migration import input validation', () => {
 
     const result = runDryRun(directory);
 
+    expect(result.status).toBe(0);
+    const report = JSON.parse(result.stdout);
+    expect(report.redactedOwnerHashes).toEqual([{ table: 'posts', id: 'post-1' }]);
+    expect(result.stderr).toContain('storage_owner_hash=NULL');
+  });
+
+  it('restores redacted ownership hashes from an encrypted manifest', () => {
+    const directory = makeExportDirectory();
+    writeFileSync(
+      join(directory, 'posts.ndjson'),
+      `${JSON.stringify({ id: 'post-1', storageOwnerHash: REDACTED_STORAGE_OWNER_HASH })}\n`,
+    );
+    const passphrase = 'test-only-passphrase';
+    const manifestPath = join(directory, 'owner-hashes.json.enc');
+    writeFileSync(manifestPath, encryptOwnerHashes({ 'post-1': 'real-hmac-value' }, passphrase));
+
+    const result = runDryRun(directory, ['--owner-hash-manifest', manifestPath], {
+      OWNER_HASH_PASSPHRASE: passphrase,
+    });
+
+    expect(result.status).toBe(0);
+    const report = JSON.parse(result.stdout);
+    expect(report.redactedOwnerHashes).toEqual([]);
+  });
+
+  it('requires OWNER_HASH_PASSPHRASE when a manifest is given', () => {
+    const directory = makeExportDirectory();
+    const manifestPath = join(directory, 'owner-hashes.json.enc');
+    writeFileSync(manifestPath, encryptOwnerHashes({ 'post-1': 'real-hmac-value' }, 'pw'));
+
+    const result = runDryRun(directory, ['--owner-hash-manifest', manifestPath], {
+      OWNER_HASH_PASSPHRASE: '',
+    });
+
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('secure manifest');
+    expect(result.stderr).toContain('OWNER_HASH_PASSPHRASE');
   });
 });

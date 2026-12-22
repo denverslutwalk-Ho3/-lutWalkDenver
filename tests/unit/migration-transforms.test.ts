@@ -6,6 +6,7 @@ import {
   documentToExport,
   documentToRow,
   flattenTimestamps,
+  isRedactedStorageOwnerHash,
   toDatabaseParams,
 } from '../../scripts/migration/transforms.mjs';
 
@@ -61,14 +62,17 @@ describe('documentToExport', () => {
 
   it('redacts storageOwnerHash instead of exporting the HMAC', () => {
     // The storage-ownership hash is an anti-hijack control; it must never sit
-    // unencrypted in an export file.
+    // unencrypted in an export file. Import stores NULL for the redacted
+    // marker and reports the document id instead of aborting the migration.
     const exported = documentToExport(TABLE_MAPPINGS.posts, 'abc123', {
       title: 'Hello',
       storageOwnerHash: 'hmac-value',
     });
     expect(exported.storageOwnerHash).toBe(REDACTED_STORAGE_OWNER_HASH);
     expect(POST_INTERNAL_FIELDS).toContain('storageOwnerHash');
-    expect(() => documentToRow(TABLE_MAPPINGS.posts, exported)).toThrow(/secure manifest/);
+    expect(isRedactedStorageOwnerHash(exported)).toBe(true);
+    const row = documentToRow(TABLE_MAPPINGS.posts, exported);
+    expect(row.storage_owner_hash).toBeNull();
   });
 
   it('leaves documents without a storage hash untouched', () => {

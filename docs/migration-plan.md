@@ -57,73 +57,18 @@
 Principles: Firestore auto-IDs become text primary keys (external links keep working);
 timestamps become `timestamptz`; document arrays become JSONB or join tables per case.
 
-```sql
--- Skeleton; finalize in the Phase 1 PR.
-create table posts (
-  id            text primary key,            -- preserved Firestore ID
-  author_role   text not null,
-  title         text not null,
-  body          text not null,
-  image_path    text,
-  created_at    timestamptz not null,
-  updated_at    timestamptz
-);
+The authoritative DDL is **`scripts/migration/schema.sql`**, kept in sync with
+`TABLE_MAPPINGS` in `scripts/migration/transforms.mjs` by
+`tests/unit/migration-schema.test.ts`. Decisions embedded there:
 
-create table post_replies (
-  id            text primary key,
-  post_id       text not null references posts (id) on delete cascade,
-  author_role   text not null,
-  body          text not null,
-  created_at    timestamptz not null
-);
-
-create table messages (            -- encrypted member chat payloads
-  id            text primary key,
-  room          text not null,
-  sender_ref    text not null,               -- role/session reference, not a name
-  ciphertext    text not null,               -- browser-encrypted; format unchanged
-  created_at    timestamptz not null
-);
-
-create table events (
-  id            text primary key,
-  title         text not null,
-  description   text,
-  starts_at     timestamptz not null,
-  ends_at       timestamptz,
-  location      text,
-  created_at    timestamptz not null
-);
-
-create table event_rsvps (
-  id            text primary key,
-  event_id      text not null references events (id) on delete cascade,
-  session_ref   text not null,               -- role/session reference, not a name
-  created_at    timestamptz not null,
-  unique (event_id, session_ref)
-);
-
-create table products      ( /* shop/zines */ );
-create table gallery_assets( /* media registry */ );
-create table ai_agents     ( /* admin-built assistants; prompts max 8000 chars */ );
-create table reports       ( /* moderation reports */ );
-create table audit_log     ( /* moderator actions; append-only */ );
-create table community_agreement_acceptances (
-  id            text primary key,
-  session_ref   text not null,
-  accepted_at   timestamptz not null
-);
-
-create table login_rate_limits (         -- replaces internal_login_rate_limits
-  address_key   text not null,           -- HMACed, non-reversible (unchanged)
-  role          text not null,
-  attempts      integer not null default 0,
-  window_start  timestamptz not null,
-  expires_at    timestamptz not null,
-  primary key (address_key, role)
-);
-create index on login_rate_limits (expires_at);   -- TTL-equivalent cleanup
-```
+- Firestore auto-IDs become text primary keys (external links keep working);
+  timestamps become `timestamptz` (ISO-8601 strings in the NDJSON).
+- `posts.reactions` and `events.rsvps` stay JSONB columns, matching the current
+  Firestore document shapes and `lib/repo/*` semantics; a normalized
+  `event_rsvps` join table is deferred.
+- `messages` keeps the current `sender` / `text` / `encrypted` columns.
+- `login_rate_limits` is defined for the future Postgres-backed login rate
+  limiter and is not part of the content import.
 
 ## 4. Phases (each a separate mergeable PR)
 
@@ -137,7 +82,7 @@ create index on login_rate_limits (expires_at);   -- TTL-equivalent cleanup
 | 5 | Auth code merged in two PRs. **PR #29** removed Firebase provider auth with the shared-password core untouched. PR #30 adds the Supabase Auth bridge: browser widget → `/api/auth/supabase` → service-role token verification → same fail-closed rate limit → same `sw_auth` cookie. Community ratification/enablement remains open; phone auth needs a Twilio/MessageBird account | 4–6 h |
 | 6 | Cutover verification, then the removal PR: delete `lib/firebase-admin.ts`, Firebase deps from `package.json`, retire env vars, update README/runbook. Pending | 2–4 h |
 
-Dry-run requires every mapped NDJSON file and rejects malformed input. Redacted `storageOwnerHash` markers are rejected until an approved secure restoration process exists; no production migration has been run.
+Dry-run requires every mapped NDJSON file and rejects malformed input. The export redacts `storageOwnerHash` from the NDJSON and, when `OWNER_HASH_PASSPHRASE` is set, writes the real HMACs to an encrypted `owner-hashes.json.enc` (AES-256-GCM with a scrypt-derived key; `scripts/migration/owner-hashes.mjs`). The import restores them with `--owner-hash-manifest <path>` and the same passphrase; without the manifest, redacted rows import as `storage_owner_hash = NULL` and are listed in the report's `redactedOwnerHashes` field instead of aborting the whole import. Keep the passphrase and the `.enc` file with the other migration secrets — never in git or logs. No production migration has been run.
 
 **Total estimate: 40–60 hours across ~10–12 PRs (3–5 weeks part-time).** Stated
 honestly per the project's verification protocol; this is not a weekend task.
@@ -167,11 +112,12 @@ All tooling is read-only against Firebase and lives in `scripts/migration/`:
 
 | Script | Purpose | Requires |
 |---|---|---|
-| `schema.sql` | Target Postgres DDL, derived from the real document shapes on `main` | Applied to the Supabase project in Phase 0/1 |
-| `transforms.mjs` | Pure field mappings Firestore→Postgres; unit-tested (11 tests) | — |
+| `schema.sql` | Target Postgres DDL, checked in and kept in sync with `TABLE_MAPPINGS` by `tests/unit/migration-schema.test.ts` | Applied to the Supabase project in Phase 0/1 |
+| `transforms.mjs` | Pure field mappings Firestore→Postgres; unit-tested | — |
 | `preflight-counts.mjs` | Per-collection document counts (incl. `replies`/`audit` subcollections) + Storage file count/bytes/md5 manifest → JSON | `FIREBASE_*` env vars (owner-supplied) |
-| `export-firestore.mjs` | Full NDJSON export per table + `manifest.json` + `storage-manifest.json`; redacts `posts.storageOwnerHash` (ownership HMAC — secure separate restoration remains unimplemented) | `FIREBASE_*` env vars |
-| `import-postgres.mjs` | Idempotent NDJSON→Postgres import (`ON CONFLICT (id) DO UPDATE`); `--dry-run` validates rows with no database | `SUPABASE_DB_URL` (server-side only) |
+| `export-firestore.mjs` | Full NDJSON export per table + `manifest.json` + `storage-manifest.json`; redacts `posts.storageOwnerHash` from the NDJSON and writes real hashes to an encrypted `owner-hashes.json.enc` when `OWNER_HASH_PASSPHRASE` is set | `FIREBASE_*` env vars |
+| `owner-hashes.mjs` | AES-256-GCM/scrypt helpers for the encrypted ownership-hash side-manifest (node:crypto only, no new dependencies) | `OWNER_HASH_PASSPHRASE` (owner secret) |
+| `import-postgres.mjs` | Idempotent NDJSON→Postgres import (`ON CONFLICT (id) DO UPDATE`); `--dry-run` validates rows with no database; `--owner-hash-manifest` restores redacted ownership hashes, otherwise they import as NULL and are reported | `SUPABASE_DB_URL` (server-side only) |
 | `verify-storage.mjs` | Compares every object against the source manifest (exists, exact bytes, md5) and with `--download` re-downloads each from the target | `FIREBASE_*` + optional `TARGET_*` |
 
 **Pre-flight counts — TO BE RECORDED.** These numbers cannot be produced without

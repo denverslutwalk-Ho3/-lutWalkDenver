@@ -27,6 +27,16 @@ export const POST_INTERNAL_FIELDS = ['storageOwnerHash'];
 export const REDACTED_STORAGE_OWNER_HASH = '__REDACTED_SEE_MANIFEST__';
 
 /**
+ * True when an exported document carries the redaction marker instead of the
+ * real ownership HMAC. The marker never reaches Postgres as the marker itself:
+ * imports store NULL (unless restored from the encrypted owner-hash manifest)
+ * and report the document id in `redactedOwnerHashes`.
+ */
+export function isRedactedStorageOwnerHash(doc) {
+  return doc?.storageOwnerHash === REDACTED_STORAGE_OWNER_HASH;
+}
+
+/**
  * Columns that map directly from document fields to schema columns, per table.
  * JSON fields keep their document shape; timestamps are already ISO strings
  * after flattenTimestamps.
@@ -172,15 +182,16 @@ export const TABLE_MAPPINGS = {
  * Converts one exported document into a Postgres row object.
  * Returns null for fields that are absent; unknown fields are dropped so the
  * import cannot smuggle unexpected columns into the target database.
+ * A redacted storageOwnerHash marker becomes NULL (see
+ * isRedactedStorageOwnerHash) instead of aborting the whole import.
  */
 export function documentToRow(mapping, doc) {
   const row = { [mapping.idKey === 'id' ? 'id' : mapping.idKey]: doc.id };
   for (const [docField, column] of Object.entries(mapping.columns)) {
     const value = doc[docField];
     if (docField === 'storageOwnerHash' && value === REDACTED_STORAGE_OWNER_HASH) {
-      throw new Error(
-        `Refusing to import redacted storageOwnerHash for post ${doc.id}; restore it from an approved secure manifest first.`,
-      );
+      row[column] = null;
+      continue;
     }
     if (value === undefined) {
       row[column] = null;
@@ -206,8 +217,8 @@ export function documentToExport(mapping, id, data) {
   const doc = { id, ...flattened };
   const exported = { ...doc };
   for (const field of POST_INTERNAL_FIELDS) delete exported[field];
-  // The marker keeps the internal value out of NDJSON. Import rejects it until
-  // an approved secure restoration process is available.
+  // The marker keeps the internal value out of NDJSON. Import stores NULL for
+  // it and reports the document id for owner-side restoration.
   if (mapping === TABLE_MAPPINGS.posts && flattened.storageOwnerHash) {
     exported.storageOwnerHash = REDACTED_STORAGE_OWNER_HASH;
   }
