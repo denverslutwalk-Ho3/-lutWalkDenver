@@ -5,15 +5,14 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import PasswordForm from '../components/PasswordForm';
 import SupabaseSignIn from '../components/SupabaseSignIn';
+import { safeInternalPath } from '../../lib/safe-redirect';
 
 type Role = 'member' | 'admin' | null;
 
 function safeNextPath() {
   if (typeof window === 'undefined') return '/community';
   const next = new URLSearchParams(window.location.search).get('next');
-  // Only allow internal paths, so ?next= cannot be used as an open redirect.
-  if (next && next.startsWith('/') && !next.startsWith('//')) return next;
-  return '/community';
+  return safeInternalPath(next, window.location.origin, '/community');
 }
 
 export default function LoginPage() {
