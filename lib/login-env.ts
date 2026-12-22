@@ -43,6 +43,9 @@ export function describeLoginDependencyError(error: unknown): string {
     if (/AUTH_SECRET is not configured/i.test(error.message)) {
       return 'auth_secret_not_configured';
     }
+    if (/Unable to determine client address/i.test(error.message)) {
+      return 'client_address_unavailable';
+    }
   }
 
   if (typeof error === 'object' && error !== null && 'code' in error) {

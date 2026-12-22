@@ -74,6 +74,9 @@ describe('login env presence checks', () => {
       new Error('Firebase Admin SDK is not configured. Missing or empty: FIREBASE_PROJECT_ID'),
     )).toBe('firebase_admin_not_configured');
     expect(describeLoginDependencyError({ code: 7 })).toBe('firestore_permission_denied');
+    expect(describeLoginDependencyError(
+      new Error('Unable to determine client address for login rate limiting'),
+    )).toBe('client_address_unavailable');
     expect(describeLoginDependencyError({ code: 'UNAVAILABLE' })).toBe(
       'firebase_error_unavailable',
     );

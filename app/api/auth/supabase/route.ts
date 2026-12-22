@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { signToken } from '../../../../lib/auth';
+import { isMemberLoginConfigured } from '../../../../lib/passwords';
 import { getSupabaseAdminClient } from '../../../../lib/supabase-admin';
 import { clearLoginAttempts, consumeLoginAttempt } from '../../../../lib/login-rate-limit';
 import { memberPasswordVersion } from '../../../../lib/session-version';
@@ -15,7 +16,16 @@ import {
 // one of the configured sign-in methods and mints the same signed member
 // session cookie used by the shared-password login. Supabase sign-ins only
 // ever receive the member role; administrator access stays on /admin-login.
+// Provider sign-in respects the same member access lock as the password
+// route: an unset MEMBER_PASSWORD disables member access through every path.
 export async function POST(request: Request) {
+  if (!isMemberLoginConfigured()) {
+    return NextResponse.json(
+      { ok: false, message: 'Member access is not configured yet. Contact an organizer.' },
+      { status: 503 },
+    );
+  }
+
   let body: { idToken?: unknown };
   try {
     body = await request.json() as { idToken?: unknown };

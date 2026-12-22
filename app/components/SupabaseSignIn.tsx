@@ -21,8 +21,6 @@ function errorMessage(error: SignInError) {
   switch (code) {
     case 'invalid_credentials':
       return 'That email or password was not accepted. Check your details and try again.';
-    case 'user_already_exists':
-      return 'That email already has an account. Use Sign in instead.';
     case 'email_not_confirmed':
       return 'Check your email for a confirmation link, then sign in.';
     case 'weak_password':
@@ -133,12 +131,6 @@ export default function SupabaseSignIn({ onSuccess }: SupabaseSignInProps) {
     void run(() => client.auth.signInWithPassword({ email, password }));
   };
 
-  const handleCreateAccount = () => {
-    const client = getSupabaseBrowserClient();
-
-    void run(() => client.auth.signUp({ email, password }));
-  };
-
   const handleGoogle = () => {
     const client = getSupabaseBrowserClient();
 
@@ -218,9 +210,6 @@ export default function SupabaseSignIn({ onSuccess }: SupabaseSignInProps) {
         <div className="btn-row btn-row--start">
           <button className="btn" type="submit" disabled={pending} aria-busy={pending}>
             {pending ? 'Checking\u2026' : 'Sign in'}
-          </button>
-          <button className="btn btn-secondary" type="button" disabled={pending} onClick={handleCreateAccount}>
-            Create account
           </button>
         </div>
       </form>

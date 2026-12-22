@@ -146,7 +146,10 @@ Administrator access stays exclusively behind the shared admin password on
 `NEXT_PUBLIC_SUPABASE_ANON_KEY` are configured; providers are enabled in the
 Supabase dashboard (phone sign-in additionally requires a Twilio or MessageBird
 account), and the production domain must be added to Supabase Auth's redirect
-allow-list.
+allow-list. Public signup is disabled in the sign-in widget: provider accounts
+must be provisioned by an organizer in the Supabase dashboard. The bridge also
+honors the member access lock — an unset `MEMBER_PASSWORD` disables provider
+sign-in with the same 503 response as the password route.
 
 This is role-level shared-password access, not individual member identity or
 account management.

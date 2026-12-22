@@ -9,6 +9,7 @@
 - PR #29 removed it: provider auth required sharing member data with US-hosted infrastructure, conflicting with the project's privacy commitments. The shared-password core was untouched.
 - PR #30 added an optional Supabase Auth bridge (EU-hosted) mirroring #19's design: browser sign-in → server-side token verification → the same `sw_auth` member cookie. Provider sign-ins can only ever receive the **member** role; admin access stays behind the shared admin password.
 - The bridge is **inert today**: `SupabaseSignIn` renders nothing unless `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are configured.
+- Current state: the bridge UI offers sign-in only — public signup was removed, so provider accounts must be provisioned by an organizer in the Supabase dashboard. The route also honors the member access lock: an unset `MEMBER_PASSWORD` disables provider sign-in with the same 503 as the password route.
 
 ## The tension
 
