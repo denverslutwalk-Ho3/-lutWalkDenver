@@ -1,0 +1,6 @@
+{
+  "name": "$lutWalk Denver",
+  "description": "Survivor-led community hub for organizing, education, mutual aid, archive media, events, and care in Denver.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
