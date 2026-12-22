@@ -47,6 +47,7 @@ function makeRequest(body: unknown): Request {
 describe('POST /api/auth/supabase', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    process.env.SUPABASE_MEMBER_SIGNIN_ENABLED = 'true';
     mocks.consumeLoginAttempt.mockResolvedValue({ allowed: true, retryAfterSeconds: 900 });
     mocks.clearLoginAttempts.mockResolvedValue(undefined);
     mocks.getUser.mockReset();
@@ -103,9 +104,45 @@ describe('POST /api/auth/supabase', () => {
     expect(mocks.clearLoginAttempts).not.toHaveBeenCalled();
   });
 
+  it('fails closed when provider sign-in is disabled', async () => {
+    delete process.env.SUPABASE_MEMBER_SIGNIN_ENABLED;
+
+    const response = await POST(makeRequest({ idToken: 'valid-token' }));
+    expect(response.status).toBe(503);
+    expect(mocks.consumeLoginAttempt).not.toHaveBeenCalled();
+    expect(mocks.getUser).not.toHaveBeenCalled();
+  });
+
+  it('rejects a valid Supabase account that is not approved for membership', async () => {
+    mocks.getUser.mockResolvedValue({
+      data: { user: { id: 'user-123', app_metadata: {} } },
+      error: null,
+    });
+
+    const response = await POST(makeRequest({ idToken: 'valid-token' }));
+    expect(response.status).toBe(403);
+    expect(mocks.clearLoginAttempts).not.toHaveBeenCalled();
+  });
+
+  it('rejects membership claims in untrusted user_metadata', async () => {
+    mocks.getUser.mockResolvedValue({
+      data: {
+        user: {
+          id: 'user-123',
+          app_metadata: {},
+          user_metadata: { memberApproved: true },
+        },
+      },
+      error: null,
+    });
+
+    const response = await POST(makeRequest({ idToken: 'valid-token' }));
+    expect(response.status).toBe(403);
+  });
+
   it('issues the member sw_auth cookie on a valid token', async () => {
     mocks.getUser.mockResolvedValue({
-      data: { user: { id: 'user-123' } },
+      data: { user: { id: 'user-123', app_metadata: { memberApproved: true } } },
       error: null,
     });
 
@@ -123,7 +160,7 @@ describe('POST /api/auth/supabase', () => {
 
   it('returns 503 when clearing the rate limit fails after a valid sign-in', async () => {
     mocks.getUser.mockResolvedValue({
-      data: { user: { id: 'user-123' } },
+      data: { user: { id: 'user-123', app_metadata: { memberApproved: true } } },
       error: null,
     });
     mocks.clearLoginAttempts.mockRejectedValue(new Error('firestore down'));

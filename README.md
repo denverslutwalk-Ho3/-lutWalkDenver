@@ -147,7 +147,10 @@ Administrator access stays exclusively behind the shared admin password on
 Supabase dashboard (phone sign-in additionally requires a Twilio or MessageBird
 account), and the production domain must be added to Supabase Auth's redirect
 allow-list. Public signup is disabled in the sign-in widget: provider accounts
-must be provisioned by an organizer in the Supabase dashboard. The bridge also
+must be provisioned by an organizer in the Supabase dashboard. To enable member
+sign-in, set both public and server enablement flags to `true`, and set trusted
+`app_metadata.memberApproved` to `true` for each approved user. The server
+rejects unapproved accounts even if public UI configuration is present. The bridge also
 honors the member access lock — an unset `MEMBER_PASSWORD` disables provider
 sign-in with the same 503 response as the password route.
 
