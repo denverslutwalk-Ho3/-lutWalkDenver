@@ -1,7 +1,7 @@
 {
   "name": "slutwalk-denver",
-  "private": true,
   "version": "0.1.0",
+  "private": true,
   "engines": {
     "node": ">=22"
   },
@@ -10,15 +10,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "vitest run",
-    "test:unit": "vitest run",
-    "test:e2e": "playwright test",
-    "test:a11y": "playwright test accessibility",
-    "test:responsive": "playwright test responsive",
-    "test:all": "npm run test:unit && npm run test:e2e"
+    "test": "vitest run"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",
+    "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.1",
     "firebase-admin": "^14.2.0",
     "next": "^15.4.1",
@@ -39,13 +35,5 @@
     "pg": "^8.23.1",
     "typescript": "^5.9.2",
     "vitest": "^5.1.0"
-  },
-  "overrides": {
-    "next": {
-      "postcss": "8.5.33"
-    },
-    "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.21"
-    }
   }
 }
