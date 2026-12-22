@@ -154,9 +154,9 @@ Use Vercel's deployment history: promote the last known-good production deployme
 
 ## Dependency security
 
-The lockfile resolves Next.js 15.5.29 and Firebase Admin 14.5.1. To remediate audit findings without moving the application to a new Next.js major, `package.json` overrides Next.js's pinned PostCSS dependency to 8.5.33. Vitest was updated to 5.1.0 to address the critical Vitest/Tinypool advisories, and the affected TypeScript-ESLint dependency's minimatch was overridden to 11.0.8. These overrides cross the transitive dependencies' declared major/minor ranges and must be retested when updating Next.js or ESLint/Vitest.
+The lockfile resolves Next.js 15.5.29 and Firebase Admin 14.5.1. To remediate audit findings without moving the application to a new Next.js major, `package.json` overrides Next.js's pinned PostCSS dependency to 8.5.33. Vitest was updated to 5.1.0 to address the critical Vitest/Tinypool advisories, and the affected TypeScript-ESLint dependency's minimatch is overridden to 11.0.21. jsdom was upgraded to 31.x (dev-only, used by the Vitest browser environment) to clear the parse5 denial-of-service advisory; the firebase-admin dependency chain now resolves websocket-driver 0.8.3, which clears its advisories. These overrides cross the transitive dependencies' declared major/minor ranges and must be retested when updating Next.js or ESLint/Vitest.
 
-Both `npm audit` and `npm audit --omit=dev` were reported clean on 2026-11-14. Re-run both commands on future dependency updates; a clean audit is not a substitute for application security review.
+Both `npm audit` and `npm audit --omit=dev` report zero vulnerabilities as of 2026-12-22. Re-run both commands on future dependency updates; a clean audit is not a substitute for application security review.
 
 ## Local verification
 
