@@ -49,9 +49,6 @@ export const AGENT_GUARDRAILS = [
 /** Full trauma-informed guardrail text used as the default prompt for new agents. */
 export const DEFAULT_AGENT_PROMPT = AGENT_GUARDRAILS;
 
-/** Prompt used by the built-in assistant when no custom agent is selected. */
-export const SYSTEM_PROMPT = DEFAULT_AGENT_PROMPT;
-
 /**
  * Combines an agent's editable prompt with the shared guardrails. The guardrails
  * always come first; a prompt that already contains the full default text is
