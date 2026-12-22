@@ -50,35 +50,40 @@ export default function RootLayout({
 }: Readonly<{
   children: ReactNode;
 }>) {
+  const organizationJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'NGO',
+    name: 'SlutWalk Denver',
+    url: 'https://slutwalkdenver.gay',
+    description: 'A survivor-led community space for SlutWalk Denver. A living collective for organizing, education, and mutual aid.',
+    foundingDate: '2011',
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: 'Denver',
+      addressRegion: 'CO',
+      addressCountry: 'US',
+    },
+    sameAs: [
+      'https://x.com/DenverSlutwalk',
+      'https://www.instagram.com/denverslutwalk/',
+      'https://mastodon.social/@DenverSlutWalk',
+    ],
+  };
+
   return (
     <html lang="en">
       <head>
         <meta name="theme-color" content="#0e0b0d" />
         <meta name="apple-mobile-web-app-title" content="$lutWalk Denver" />
         <meta name="application-name" content="$lutWalk Denver" />
-        <script type="application/ld+json">
-          {JSON.stringify({
-            '@context': 'https://schema.org',
-            '@type': 'NGO',
-            name: 'SlutWalk Denver',
-            url: 'https://slutwalkdenver.gay',
-            description: 'A survivor-led community space for SlutWalk Denver. A living collective for organizing, education, and mutual aid.',
-            foundingDate: '2011',
-            address: {
-              '@type': 'PostalAddress',
-              addressLocality: 'Denver',
-              addressRegion: 'CO',
-              addressCountry: 'US',
-            },
-            sameAs: [
-              'https://x.com/DenverSlutwalk',
-              'https://www.instagram.com/denverslutwalk/',
-              'https://mastodon.social/@DenverSlutWalk',
-            ],
-          })}
-        </script>
       </head>
       <body>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(organizationJsonLd).replace(/</g, '\\u003c'),
+          }}
+        />
         <a href="#main-content" className="skip-link">Skip to main content</a>
         <SiteHeader />
         <div id="main-content">
