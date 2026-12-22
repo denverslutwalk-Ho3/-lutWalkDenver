@@ -24,8 +24,8 @@ This section records the development sequence agreed for the site. It describes 
 | 6 | Establish community agreements | Done — `/community-agreement` and the `communityAgreementAcceptances` collection |
 | 7 | Build reporting and moderation workflows | Initial implementation done — report reasons and statuses in `lib/reporting.ts`, `/api/reports`, and the admin report queue with audit entries |
 | 8 | Evaluate individual member accounts | Deferred until the community requires individual identity and permissions |
-| 9 | Complete independent testing and deployment review | In progress — CI exists and the app is deployed on Vercel (`lut-walk-denver.vercel.app`, verified serving on 2026-11-21); custom-domain connection and an independent security review are outstanding |
-| 10 | Migrate data and storage from Firebase (US) to Supabase (EU) — see [`docs/migration-plan.md`](docs/migration-plan.md) | In progress — plan of record merged; Phase 2 tooling, Phase 1 repo layer, and Phase 3 posts routes are merged; Phase 5 auth is done (Firebase provider sign-in removed, optional Supabase bridge added in PRs #29–#30); Phases 3 (remaining domains) and 4 (storage) are next; cutover and data migration are pending |
+| 9 | Complete independent testing and deployment review | In progress — CI exists and the app is serving on Vercel (`lut-walk-denver.vercel.app`); custom-domain DNS/TLS, live sign-in diagnostics, and an independent security review are outstanding |
+| 10 | Migrate data and storage from Firebase (US) to Supabase (EU) — see [`docs/migration-plan.md`](docs/migration-plan.md) | In progress — Phase 0 (Supabase project and owner-supplied Vercel values) is unverified; Phase 2 tooling, the started repo layer, and Phase 3 posts/events routes are present; the remaining domains and storage cutover are pending. Phase 5 shared-password auth is unchanged and the optional Supabase provider bridge exists but remains an open community decision; production cutover and Firebase removal are pending. |
 
 ### Project constraints
 
@@ -111,7 +111,7 @@ This is a server-rendered Next.js App Router application rather than a static-ex
 - Firebase Storage files are served through authenticated `/api/storage` URLs or the allowlisted `/api/archive-media/[filename]` route.
 - React components call `/api/*` endpoints and update their local state.
 - `next.config.mjs` sets response headers: a Content-Security-Policy, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`, and `noindex` headers on member and admin paths.
-- The browser loads only first-party resources: the Content-Security-Policy pins `script-src` and `font-src` to this site, and there is no analytics, advertising, or tracking code in the repository (the former Firebase Analytics module was removed in PR #29). This matches the privacy notice on `/privacy`.
+- The browser loads no analytics, advertising, or tracking script. The application does make direct, disclosed third-party requests when features are used: Supabase processes optional provider sign-in, and Mistral receives `/ai-chat` messages. Firebase Analytics is not used. These distinctions are documented in the [privacy policy](app/privacy/page.tsx).
 
 ### Authentication flow
 
@@ -237,7 +237,7 @@ CI verifies the code only. It does not deploy, and passing local or CI checks do
 
 The app requires a Node.js 22+ server runtime on Vercel; it is not a static export. GitHub, Vercel, Firebase, and Porkbun are the current hosting dependencies; Apify is reserved only. Account setup, DNS, secrets, verification, and rollback are in the [deployment runbook](docs/deployment-runbook.md).
 
-The direct Vercel deployment was live on 2026-11-21, but the canonical `slutwalkdenver.gay` endpoint returned 502 in the 2026-12-21 diagnostic check. See [sign-in diagnostic evidence](#sign-in-diagnostic-evidence) for host-specific results. A live homepage does not verify sign-in, Firestore, Storage, DNS, TLS, or secret access.
+The direct Vercel deployment is serving on `lut-walk-denver.vercel.app`. The canonical `slutwalkdenver.gay` endpoint is DNS-reachable but has a certificate hostname mismatch and redirects through `www` in the current configuration. The older `lut-walkdenver.vercel.app` hostname returns `404 DEPLOYMENT_NOT_FOUND`. See [sign-in diagnostic evidence](#sign-in-diagnostic-evidence) for host-specific results. A live homepage does not verify sign-in, Firestore, Storage, DNS, TLS, or secret access.
 
 ## Follow-up tasks
 
@@ -245,11 +245,13 @@ The direct Vercel deployment was live on 2026-11-21, but the canonical `slutwalk
 
 | Fact | Evidence | What it rules out |
 | --- | --- | --- |
-| App is alive and serving | `GET /api/auth/session` → 200, just now | A dead/broken deployment |
+| App is alive and serving | `GET /api/auth/session` → 200 on `lut-walk-denver.vercel.app` | A dead/broken deployment |
 | `MEMBER_PASSWORD` and `ADMIN_PASSWORD` are **set** | `memberLoginConfigured: true, adminLoginConfigured: true` | "Passwords missing" as the cause |
-| The 503 happens **before** password validation | Earlier live probe: wrong-password POSTs to both login routes returned 503, not 401 | Wrong-password / typo issues |
+| `AUTH_SECRET` and Firebase Admin presence checks pass | `authSecretConfigured: true, firebaseAdminEnvConfigured: true` | Missing shared auth secret or empty Firebase Admin variable names as the immediate cause |
+| The direct deployment host works | `lut-walk-denver.vercel.app` returns 200 for `/` and `/login` | Host-level application routing |
+| Custom-domain and older-host routing remains broken | `lut-walkdenver.vercel.app` returns 404; `slutwalkdenver.gay` has a TLS hostname mismatch | Domain and certificate configuration remain incomplete |
 
-Scope: the 200 response was verified against `lut-walk-denver.vercel.app` at 2026-12-21 23:05 UTC; `slutwalkdenver.gay` still returned 502. The earlier wrong-password POST results were reported in the request and were not re-run because they write rate-limit records.
+Scope: public evidence was verified against `lut-walk-denver.vercel.app` and `slutwalkdenver.gay` on 2026-12-22. Configuration-presence flags rule out empty values but do not verify a live Firestore transaction or Firebase private-key validity. Login POSTs were not re-run because they write rate-limit records and no password or credential was provided.
 
 Account-owner and deployment tasks, in order:
 

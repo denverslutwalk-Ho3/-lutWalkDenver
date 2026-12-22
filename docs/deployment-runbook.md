@@ -2,16 +2,16 @@
 
 ## Status and scope
 
-Hosting target chosen by the project owner: **Vercel** (Next.js SSR hosting). AWS/Amplify, GitHub Pages, and Apify hosting are explicitly out of scope for application hosting. Checked 2026-11-21. This is a deployment preparation guide; **no deployment, DNS, or account configuration has been performed**, and nothing in this repository proves the site is live.
+Hosting target chosen by the project owner: **Vercel** (Next.js SSR hosting). AWS/Amplify, GitHub Pages, and Apify hosting are explicitly out of scope for application hosting. The direct `lut-walk-denver.vercel.app` deployment was verified serving on 2026-12-22. Custom-domain DNS/TLS and account configuration remain incomplete. This repository does not prove live Firestore, sign-in, Storage, or secret correctness.
 
 - Repository: `denverslutwalk-Ho3/-lutWalkDenver`, default production branch `main` (verified via the GitHub API).
-- Application hosting: Vercel. No Vercel project exists yet; connecting the repository to Vercel is a manual account step below.
+- Application hosting: Vercel. The repository is deployed at `lut-walk-denver.vercel.app`; account access is still required to verify production attachment and custom domains.
 - Registrar and DNS provider: Porkbun (as supplied by the domain owner). Do not change Porkbun nameservers.
 - Canonical hostname: `https://slutwalkdenver.gay/`.
 - Database and file storage: existing Firebase project `we-can-chat-13c4u` (owner-supplied). The repository cannot verify Firestore/Storage enablement or service-account IAM; the Firebase owner must.
 - Automation and research platform: Apify. No application code reads `APIFY_API_TOKEN`; there is no Apify integration to deploy today. Never auto-publish scraped content — any Apify-backed feature must preserve human review.
 
-A previous public check found the apex resolving to GitHub Pages (404) and `www` parking/redirecting to the apex. Recheck current DNS before editing the zone.
+The 2026-12-22 public check found `lut-walk-denver.vercel.app` serving successfully, while `lut-walkdenver.vercel.app` was not deployed and `lutwalkdenver.org` did not resolve. The `.gay` domain currently resolves to Vercel with a certificate hostname mismatch. Recheck current DNS and Vercel domain state before editing the zone.
 
 ## Service responsibilities
 

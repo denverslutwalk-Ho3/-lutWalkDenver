@@ -42,7 +42,13 @@ export default function PrivacyPage() {
             Automatic deletion depends on Firestore TTL being configured and may happen
             later; without TTL configuration, records may remain in Firestore.
           </li>
-          <li>There is no analytics, advertising, or third-party tracking script on this site.</li>
+          <li>
+            <strong>Analytics and tracking.</strong> There is no analytics,
+            advertising, or tracking script on this site. Optional provider
+            sign-in sends authentication data to Supabase, and using the AI
+            assistant sends the submitted conversation to Mistral. These are
+            feature-specific third-party disclosures, not analytics.
+          </li>
         </ul>
 
         <h2>What other people can see</h2>
