@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import './globals.css';
 import SiteHeader from './components/SiteHeader';
 import Footer from './components/Footer';
+import { SpeedInsights } from '@vercel/speed-insights/next';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://slutwalkdenver.gay'),
@@ -83,6 +84,7 @@ export default function RootLayout({
           {children}
         </div>
         <Footer />
+        <SpeedInsights />
       </body>
     </html>
   );
