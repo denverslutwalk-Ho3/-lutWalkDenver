@@ -10,7 +10,7 @@ This register contains potential cleanup opportunities only. It does not authori
 | `app/bulletin/page.tsx` | Large discussion component combines list, categories, search, posting, replies, and reports | Many independent state and fetch responsibilities | Difficult but functionally complete | Preserve; consider targeted sections later | Medium |
 | `lib/auth.ts` + `lib/auth-edge.ts` | Separate implementations exist | Node and Edge-compatible runtimes require different crypto APIs | Duplicate code but runtime boundaries justify it | Preserve | Low |
 | `lib/session-version.ts` + `lib/session-version-edge.ts` | Separate session-version implementations | Middleware and server runtime use different crypto APIs | Duplicate logic but small and necessary | Preserve | Low |
-| `lib/ai-chat.ts` | `SYSTEM_PROMPT` appears exported primarily for tests | Search found no production consumer | Potential dead export | Investigate before removal | Low |
+| `lib/ai-chat.ts` | Redundant `SYSTEM_PROMPT` alias | No production consumer | Dead export removed | Use `DEFAULT_AGENT_PROMPT`; no behavior change | Low |
 | `assets/community-media/zines/` | Five PDFs are not referenced by source | No route/page string references found | Possible abandoned content | Investigate with content owner | Low |
 | `APIFY_API_TOKEN` | Environment/deployment documentation reserves an unused value | No source route reads it | Configuration noise | Preserve until Apify integration is decided | Low |
 | `amplify.yml` / deployment docs | Conflict with README about intended hosting | README says intended host is Apify while runbook/Amplify describe AWS | Deployment ambiguity | Separate future infrastructure decision | High |

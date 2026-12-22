@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  DEFAULT_AGENT_PROMPT,
   MAX_HISTORY_MESSAGES,
   MAX_MESSAGE_LENGTH,
-  SYSTEM_PROMPT,
   sanitizeChatHistory,
 } from './ai-chat';
 
@@ -64,17 +64,17 @@ describe('sanitizeChatHistory', () => {
   });
 });
 
-describe('SYSTEM_PROMPT', () => {
+describe('DEFAULT_AGENT_PROMPT', () => {
   it('states the assistant is not a therapist and requires plain uncertainty', () => {
-    expect(SYSTEM_PROMPT).toMatch(/not a therapist/i);
-    expect(SYSTEM_PROMPT).toMatch(/uncertainty/i);
-    expect(SYSTEM_PROMPT).toMatch(/Anchor/);
-    expect(SYSTEM_PROMPT).toMatch(/Mirror/);
-    expect(SYSTEM_PROMPT).toMatch(/Reframe/);
-    expect(SYSTEM_PROMPT).toMatch(/Rapport/);
+    expect(DEFAULT_AGENT_PROMPT).toMatch(/not a therapist/i);
+    expect(DEFAULT_AGENT_PROMPT).toMatch(/uncertainty/i);
+    expect(DEFAULT_AGENT_PROMPT).toMatch(/Anchor/);
+    expect(DEFAULT_AGENT_PROMPT).toMatch(/Mirror/);
+    expect(DEFAULT_AGENT_PROMPT).toMatch(/Reframe/);
+    expect(DEFAULT_AGENT_PROMPT).toMatch(/Rapport/);
   });
 
   it('includes crisis resources', () => {
-    expect(SYSTEM_PROMPT).toContain('988');
+    expect(DEFAULT_AGENT_PROMPT).toContain('988');
   });
 });
