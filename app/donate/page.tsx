@@ -1,5 +1,8 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { DONATE_URL, CONTACT_EMAIL } from '../../lib/site';
+
+export const metadata: Metadata = { title: 'Donate' };
 
 export default function DonatePage() {
   return (

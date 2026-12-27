@@ -19,6 +19,13 @@ import {
 // Provider sign-in respects the same member access lock as the password
 // route: an unset MEMBER_PASSWORD disables member access through every path.
 export async function POST(request: Request) {
+  if (process.env.SUPABASE_MEMBER_SIGNIN_ENABLED !== 'true') {
+    return NextResponse.json(
+      { ok: false, message: 'Member sign-in is not enabled. Contact an organizer.' },
+      { status: 503 },
+    );
+  }
+
   if (!isMemberLoginConfigured()) {
     return NextResponse.json(
       { ok: false, message: 'Member access is not configured yet. Contact an organizer.' },
@@ -98,6 +105,13 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { ok: false, message: 'That sign-in was not valid or has expired. Please try again.' },
       { status: 401 },
+    );
+  }
+
+  if (user.app_metadata?.memberApproved !== true) {
+    return NextResponse.json(
+      { ok: false, message: 'That account is not approved for member access.' },
+      { status: 403 },
     );
   }
 

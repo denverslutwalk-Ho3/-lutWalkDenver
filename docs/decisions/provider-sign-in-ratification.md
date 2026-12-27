@@ -10,6 +10,7 @@
 - PR #30 added an optional Supabase Auth bridge (EU-hosted) mirroring #19's design: browser sign-in → server-side token verification → the same `sw_auth` member cookie. Provider sign-ins can only ever receive the **member** role; admin access stays behind the shared admin password.
 - The bridge is **inert today**: `SupabaseSignIn` renders nothing unless `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are configured.
 - Current state: the bridge UI offers sign-in only — public signup was removed, so provider accounts must be provisioned by an organizer in the Supabase dashboard. The route also honors the member access lock: an unset `MEMBER_PASSWORD` disables provider sign-in with the same 503 as the password route.
+- Provider sign-in remains fail-closed until `SUPABASE_MEMBER_SIGNIN_ENABLED=true` and `NEXT_PUBLIC_SUPABASE_MEMBER_SIGNIN_ENABLED=true` are configured. The server route additionally requires `app_metadata.memberApproved === true`; organizers must set this trusted app metadata when provisioning a member. It is not enough to create a Supabase account or expose `user_metadata`.
 
 ## The tension
 

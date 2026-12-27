@@ -16,7 +16,9 @@ let cachedClient: SupabaseClient | null = null;
 
 export function isSupabaseBrowserConfigured(): boolean {
   return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    process.env.NEXT_PUBLIC_SUPABASE_URL &&
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY &&
+    process.env.NEXT_PUBLIC_SUPABASE_MEMBER_SIGNIN_ENABLED === 'true',
   );
 }
 
